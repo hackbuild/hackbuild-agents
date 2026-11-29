@@ -89,6 +89,7 @@ export interface AgentState {
 export interface SteerOptions {
   /** cruise speed m/s */
   speed?: number;
+  /** within this distance of the goal it stops, m (default 0.3) */
   stopDist?: number;
   /** seconds a chosen passing side is kept (the plan: at least 1) */
   holdSide?: number;
@@ -102,6 +103,7 @@ export interface SteerOptions {
   exemptRadius?: number;
   /** stall: under `stallDist` m in `stallWindow` s with a goal */
   stallDist?: number;
+  /** see `stallDist` (s, default 2) */
   stallWindow?: number;
   /** side waypoint offset when a stall fires (m) */
   sideStep?: number;

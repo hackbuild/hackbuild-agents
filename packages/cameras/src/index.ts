@@ -93,13 +93,17 @@ export function orbitPosition(target: V3, yaw: number, pitch: number, dist: numb
 
 /** Options of {@link Follow}; every field has a default. */
 export interface FollowOptions {
+  /** how far behind the target the camera sits, metres (default 4) */
   distance?: number;
+  /** the closest an occluder may pull it in, metres (default 0.6) */
   minDistance?: number;
+  /** the camera's angle above level on its orbit round the target, rad (default 0.35) */
   pitch?: number;
   /** height of the look target above the followed point */
   lookHeight?: number;
   /** damping rates per second for the target and the yaw */
   smoothing?: number;
+  /** how fast the camera swings round behind the target, per second (default 4) */
   yawSmoothing?: number;
   /** metres kept in front of an occluder */
   backoff?: number;

@@ -43,7 +43,7 @@ Options of `runScenarios`: the scenarios, a sim maker per seed, goldens to compa
 | ------ | ------ | ------ | ------ |
 | <a id="property-browser"></a> `browser?` | `string` | the report's browser line (default the user agent) | - |
 | <a id="property-chunk-1"></a> `chunk?` | `number` | steps per call into the page (default 30) | [`LockstepOptions`](index.md#lockstepoptions).[`chunk`](index.md#property-chunk) |
-| <a id="property-date"></a> `date?` | `string` | - | - |
+| <a id="property-date"></a> `date?` | `string` | the report's date line (default today, as yyyy-mm-dd) | - |
 | <a id="property-goldens"></a> `goldens?` | `Record`\<`string`, \{ `hash?`: `string` \| `null`; `rows`: `unknown`[][]; \}\> | golden traces by scenario name; with them each result says identical, differs or missing | - |
 | <a id="property-handle-1"></a> `handle?` | `unknown` | what `h` is bound to in actions and probes (default the sim) | [`BrowserRunOptions`](#browserrunoptions).[`handle`](#property-handle) |
 | <a id="property-makesim"></a> `makeSim` | (`seed`, `sc`) => [`Sim`](#sim) \| `Promise`\<[`Sim`](#sim)\> | a fresh sim seeded for the scenario | - |
@@ -51,7 +51,7 @@ Options of `runScenarios`: the scenarios, a sim maker per seed, goldens to compa
 | <a id="property-onprogress-1"></a> `onProgress?` | (`simSeconds`, `wallSeconds`) => `void` | - | [`LockstepOptions`](index.md#lockstepoptions).[`onProgress`](index.md#property-onprogress) |
 | <a id="property-onresult"></a> `onResult?` | (`r`, `t`) => `void` | called as each scenario finishes | - |
 | <a id="property-onshot-1"></a> `onShot?` | (`path`) => `unknown` | called after `render()` for each shot; capture the canvas here | [`BrowserRunOptions`](#browserrunoptions).[`onShot`](#property-onshot) |
-| <a id="property-scenarios"></a> `scenarios` | [`Scenario`](index.md#scenario)[] | - | - |
+| <a id="property-scenarios"></a> `scenarios` | [`Scenario`](index.md#scenario)[] | the runs, in order: name, seed, sim seconds, actions, probes and checks | - |
 | <a id="property-stepspersecond-1"></a> `stepsPerSecond?` | `number` | - | [`LockstepOptions`](index.md#lockstepoptions).[`stepsPerSecond`](index.md#property-stepspersecond) |
 | <a id="property-whenevery-1"></a> `whenEvery?` | `number` | steps between checks of `when` actions (default 15) | [`LockstepOptions`](index.md#lockstepoptions).[`whenEvery`](index.md#property-whenevery) |
 | <a id="property-yield-1"></a> `yield?` | `boolean` | give the event loop a turn after each chunk so the page stays live (default true) | [`BrowserRunOptions`](#browserrunoptions).[`yield`](#property-yield) |

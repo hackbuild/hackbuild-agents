@@ -117,7 +117,9 @@ export interface Actor {
 
 /** Step height and substep limits of a `World`. */
 export interface WorldOptions {
+  /** the highest ledge a body steps up onto, m (default 0.36) */
   stepUp?: number;
+  /** most substeps per step; a long step is cut into this many at most (default 6) */
   maxSubsteps?: number;
   /** metres per substep at most (default 0.3) */
   substepLength?: number;

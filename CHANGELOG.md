@@ -1,8 +1,21 @@
 # Changelog
 
-Versions follow semver per package. Nothing is published to npm yet.
+Versions follow semver per package; each package is published to npm under @hackbuild.
 
 ## 0.1.0 (unreleased)
+
+### Option docs, 2026-11-29
+
+- every option of `@hackbuild/senses` (`OdourOptions`, `VisionOptions`),
+  `@hackbuild/drives` (`ChooserOptions`, `LearnerOptions`),
+  `@hackbuild/cameras` (`FollowOptions`), `@hackbuild/mover`
+  (`SteerOptions`, `WorldOptions`) and `@hackbuild/scenario`
+  (`BrowserSuiteOptions`) carries a doc line with its unit and default.
+  Patch releases: senses, drives and cameras 0.1.3, mover and scenario
+  0.2.3.
+- `@hackbuild/scenario` 0.2.3: `puppeteer-core` becomes an optional
+  peer; the `./browser`, `./profiler` and `./metrics` entries never load
+  it, so a page installs the package alone.
 
 ### @hackbuild/agents-views 0.2.1, 2026-11-26
 

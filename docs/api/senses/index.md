@@ -1246,16 +1246,16 @@ Options of [OdourField](#odourfield); only `rng` is required.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="property-bounds"></a> `bounds?` | `number` | - |
+| <a id="property-bounds"></a> `bounds?` | `number` | puffs past this half extent are dropped, metres (default 17) |
 | <a id="property-cells-1"></a> `cells?` | `number` | trail cells per side (default 64) |
-| <a id="property-maxpuffs"></a> `maxPuffs?` | `number` | - |
-| <a id="property-meander"></a> `meander?` | `number` | - |
-| <a id="property-pufflife"></a> `puffLife?` | `number` | - |
+| <a id="property-maxpuffs"></a> `maxPuffs?` | `number` | most puffs alive at once; the oldest go first (default 600) |
+| <a id="property-meander"></a> `meander?` | `number` | how much the wind swings, 0 steady to 1 (default 0.35) |
+| <a id="property-pufflife"></a> `puffLife?` | `number` | seconds a puff lives (default 14) |
 | <a id="property-puffrate"></a> `puffRate?` | `number` | puffs per second per source at strength 1 (default 5) |
-| <a id="property-rng"></a> `rng` | [`Rng`](#rng) | - |
+| <a id="property-rng"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
 | <a id="property-size-1"></a> `size?` | `number` | side of the square world in metres, centred on the origin (default 34) |
-| <a id="property-wind"></a> `wind?` | `number` | - |
-| <a id="property-windheading"></a> `windHeading?` | `number` | - |
+| <a id="property-wind"></a> `wind?` | `number` | wind speed, m/s (default 0.7) |
+| <a id="property-windheading"></a> `windHeading?` | `number` | mean wind heading, rad from +x (default 0.4) |
 
 ***
 
@@ -1358,14 +1358,14 @@ Options of [PerceptMemory](#perceptmemory); only `rng` is required.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="property-drift"></a> `drift?` | `number` | - |
-| <a id="property-forgetafter"></a> `forgetAfter?` | `number` | - |
+| <a id="property-drift"></a> `drift?` | `number` | metres of memory error per square root of a minute unseen (default 0.25) |
+| <a id="property-forgetafter"></a> `forgetAfter?` | `number` | a remembered percept is forgotten after this many seconds unseen (default 240) |
 | <a id="property-halffov"></a> `halfFov?` | `number` | half the horizontal field of view in rad (default 2.09, a 240 degree field) |
-| <a id="property-motiongain"></a> `motionGain?` | `number` | - |
-| <a id="property-motionspeed"></a> `motionSpeed?` | `number` | - |
-| <a id="property-nightfloor"></a> `nightFloor?` | `number` | - |
-| <a id="property-rangepersize"></a> `rangePerSize?` | `number` | - |
-| <a id="property-rng-2"></a> `rng` | [`Rng`](#rng) | - |
+| <a id="property-motiongain"></a> `motionGain?` | `number` | a moving object is seen this many times further (default 1.5) |
+| <a id="property-motionspeed"></a> `motionSpeed?` | `number` | above this speed an object counts as moving, m/s (default 0.2) |
+| <a id="property-nightfloor"></a> `nightFloor?` | `number` | share of the range left at full night, 0 to 1 (default 0.35) |
+| <a id="property-rangepersize"></a> `rangePerSize?` | `number` | metres of range per metre of object size (default 120) |
+| <a id="property-rng-2"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
 
 ## Type Aliases
 

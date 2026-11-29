@@ -497,12 +497,12 @@ Options of [Follow](#follow); every field has a default.
 | ------ | ------ | ------ |
 | <a id="property-backoff"></a> `backoff?` | `number` | metres kept in front of an occluder |
 | <a id="property-clear"></a> `clear?` | (`from`, `dir`, `max`) => `number` | The free distance from the look target toward the camera along a unit direction, up to `max` (a raycast against the world); omit for no occlusion handling. |
-| <a id="property-distance"></a> `distance?` | `number` | - |
+| <a id="property-distance"></a> `distance?` | `number` | how far behind the target the camera sits, metres (default 4) |
 | <a id="property-lookheight"></a> `lookHeight?` | `number` | height of the look target above the followed point |
-| <a id="property-mindistance"></a> `minDistance?` | `number` | - |
-| <a id="property-pitch-1"></a> `pitch?` | `number` | - |
+| <a id="property-mindistance"></a> `minDistance?` | `number` | the closest an occluder may pull it in, metres (default 0.6) |
+| <a id="property-pitch-1"></a> `pitch?` | `number` | the camera's angle above level on its orbit round the target, rad (default 0.35) |
 | <a id="property-smoothing"></a> `smoothing?` | `number` | damping rates per second for the target and the yaw |
-| <a id="property-yawsmoothing"></a> `yawSmoothing?` | `number` | - |
+| <a id="property-yawsmoothing"></a> `yawSmoothing?` | `number` | how fast the camera swings round behind the target, per second (default 4) |
 
 ***
 

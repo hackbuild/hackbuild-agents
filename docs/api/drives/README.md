@@ -1424,16 +1424,16 @@ Options of a `Chooser`: the injected rng, the option names, and the softmax, com
 | Property | Type | Description |
 | ------ | ------ | ------ |
 | <a id="property-commitment"></a> `commitment?` | `number` | bonus on the current act while not done (default 0.12) |
-| <a id="property-dwellmu"></a> `dwellMu?` | `number` | - |
-| <a id="property-dwelltau"></a> `dwellTau?` | `number` | - |
+| <a id="property-dwellmu"></a> `dwellMu?` | `number` | how long an act is held before it looks again: ex-Gaussian mean, seconds (default 5) |
+| <a id="property-dwelltau"></a> `dwellTau?` | `number` | the dwell's long tail, seconds (default 7) |
 | <a id="property-noise"></a> `noise?` | `boolean` | false removes latencies and draws a fixed dwell (the canned path) |
-| <a id="property-options-1"></a> `options` | readonly `B`[] | - |
-| <a id="property-reactmargin"></a> `reactMargin?` | `number` | - |
-| <a id="property-reactmu"></a> `reactMu?` | `number` | - |
-| <a id="property-reacttau"></a> `reactTau?` | `number` | - |
-| <a id="property-rng"></a> `rng` | [`Rng`](#rng) | - |
+| <a id="property-options-1"></a> `options` | readonly `B`[] | the acts it chooses between |
+| <a id="property-reactmargin"></a> `reactMargin?` | `number` | a reactive switch needs a score this much above the current act's (default 0.05) |
+| <a id="property-reactmu"></a> `reactMu?` | `number` | reaction latency to a better option: ex-Gaussian mean, seconds (default 0.3) |
+| <a id="property-reacttau"></a> `reactTau?` | `number` | the latency's tail, seconds (default 0.3) |
+| <a id="property-rng"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
 | <a id="property-sample"></a> `sample?` | `boolean` | false gives argmax with hysteresis (the canned path) |
-| <a id="property-start"></a> `start?` | `B` | - |
+| <a id="property-start"></a> `start?` | `B` | the act it starts in (default the first) |
 | <a id="property-temperature"></a> `temperature?` | `number` | softmax temperature (default 0.06) |
 
 ***
@@ -1480,17 +1480,17 @@ Options of a `CueLearner`: the injected rng, the action names, learning rates an
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="property-actions-1"></a> `actions` | readonly `A`[] | - |
-| <a id="property-alpha"></a> `alpha?` | `number` | - |
-| <a id="property-cuemu"></a> `cueMu?` | `number` | - |
-| <a id="property-cuetau"></a> `cueTau?` | `number` | - |
+| <a id="property-actions-1"></a> `actions` | readonly `A`[] | the acts a cue can call |
+| <a id="property-alpha"></a> `alpha?` | `number` | learning rate (default 0.35) |
+| <a id="property-cuemu"></a> `cueMu?` | `number` | latency from cue to act: ex-Gaussian mean, seconds (default 0.45) |
+| <a id="property-cuetau"></a> `cueTau?` | `number` | the latency's tail, seconds (default 0.45) |
 | <a id="property-ignore"></a> `ignore?` | `number` | base non compliance (default 0.25) |
 | <a id="property-inhibitiondecay"></a> `inhibitionDecay?` | `number` | inhibition decay per minute (default 0.06) |
-| <a id="property-noise-1"></a> `noise?` | `boolean` | - |
-| <a id="property-offerrate"></a> `offerRate?` | `number` | - |
-| <a id="property-rng-1"></a> `rng` | [`Rng`](#rng) | - |
-| <a id="property-theta"></a> `theta?` | `number` | - |
-| <a id="property-traceseconds"></a> `traceSeconds?` | `number` | - |
+| <a id="property-noise-1"></a> `noise?` | `boolean` | false removes non compliance and latency (the canned path) |
+| <a id="property-offerrate"></a> `offerRate?` | `number` | how fast rewarded acts get offered unasked (default 0.5) |
+| <a id="property-rng-1"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
+| <a id="property-theta"></a> `theta?` | `number` | associability rate: how fast attention to a cue follows its surprise (default 0.3) |
+| <a id="property-traceseconds"></a> `traceSeconds?` | `number` | eligibility trace time constant: how long after a cue a reward still credits it, seconds (default 1.2) |
 
 ***
 

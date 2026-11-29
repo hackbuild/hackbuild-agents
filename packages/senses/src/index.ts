@@ -164,18 +164,25 @@ export class Looming {
 
 /** Options of {@link OdourField}; only `rng` is required. */
 export interface OdourOptions {
+  /** the random source; seededRng(n) gives the same run every time */
   rng: Rng;
   /** side of the square world in metres, centred on the origin (default 34) */
   size?: number;
   /** trail cells per side (default 64) */
   cells?: number;
+  /** most puffs alive at once; the oldest go first (default 600) */
   maxPuffs?: number;
+  /** seconds a puff lives (default 14) */
   puffLife?: number;
+  /** puffs past this half extent are dropped, metres (default 17) */
   bounds?: number;
   /** puffs per second per source at strength 1 (default 5) */
   puffRate?: number;
+  /** wind speed, m/s (default 0.7) */
   wind?: number;
+  /** how much the wind swings, 0 steady to 1 (default 0.35) */
   meander?: number;
+  /** mean wind heading, rad from +x (default 0.4) */
   windHeading?: number;
 }
 
@@ -312,14 +319,21 @@ export class Tracker {
 
 /** Options of {@link PerceptMemory}; only `rng` is required. */
 export interface VisionOptions {
+  /** the random source; seededRng(n) gives the same run every time */
   rng: Rng;
   /** half the horizontal field of view in rad (default 2.09, a 240 degree field) */
   halfFov?: number;
+  /** metres of range per metre of object size (default 120) */
   rangePerSize?: number;
+  /** a moving object is seen this many times further (default 1.5) */
   motionGain?: number;
+  /** above this speed an object counts as moving, m/s (default 0.2) */
   motionSpeed?: number;
+  /** share of the range left at full night, 0 to 1 (default 0.35) */
   nightFloor?: number;
+  /** a remembered percept is forgotten after this many seconds unseen (default 240) */
   forgetAfter?: number;
+  /** metres of memory error per square root of a minute unseen (default 0.25) */
   drift?: number;
 }
 

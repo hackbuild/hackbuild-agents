@@ -485,8 +485,8 @@ Speed, clearance, passing side, stall and yield settings of a `Steerer`.
 | <a id="property-sidestep"></a> `sideStep?` | `number` | side waypoint offset when a stall fires (m) |
 | <a id="property-speed"></a> `speed?` | `number` | cruise speed m/s |
 | <a id="property-stalldist"></a> `stallDist?` | `number` | stall: under `stallDist` m in `stallWindow` s with a goal |
-| <a id="property-stallwindow"></a> `stallWindow?` | `number` | - |
-| <a id="property-stopdist"></a> `stopDist?` | `number` | - |
+| <a id="property-stallwindow"></a> `stallWindow?` | `number` | see `stallDist` (s, default 2) |
+| <a id="property-stopdist"></a> `stopDist?` | `number` | within this distance of the goal it stops, m (default 0.3) |
 | <a id="property-yieldcooldown"></a> `yieldCooldown?` | `number` | after a timed out yield, no new yield for this long (s) |
 | <a id="property-yieldtimeout"></a> `yieldTimeout?` | `number` | a yield lasts at most this long (s), then the agent goes regardless |
 
@@ -530,8 +530,8 @@ Step height and substep limits of a `World`.
 
 | Property | Type | Description |
 | ------ | ------ | ------ |
-| <a id="property-maxsubsteps-1"></a> `maxSubsteps?` | `number` | - |
-| <a id="property-stepup-2"></a> `stepUp?` | `number` | - |
+| <a id="property-maxsubsteps-1"></a> `maxSubsteps?` | `number` | most substeps per step; a long step is cut into this many at most (default 6) |
+| <a id="property-stepup-2"></a> `stepUp?` | `number` | the highest ledge a body steps up onto, m (default 0.36) |
 | <a id="property-substeplength-1"></a> `substepLength?` | `number` | metres per substep at most (default 0.3) |
 
 ## Type Aliases

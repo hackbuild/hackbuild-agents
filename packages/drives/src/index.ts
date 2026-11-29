@@ -124,17 +124,25 @@ export interface Decision<B extends string = string> {
 
 /** Options of a `Chooser`: the injected rng, the option names, and the softmax, commitment and latency settings. */
 export interface ChooserOptions<B extends string> {
+  /** the random source; seededRng(n) gives the same run every time */
   rng: Rng;
+  /** the acts it chooses between */
   options: readonly B[];
+  /** the act it starts in (default the first) */
   start?: B;
   /** softmax temperature (default 0.06) */
   temperature?: number;
   /** bonus on the current act while not done (default 0.12) */
   commitment?: number;
+  /** how long an act is held before it looks again: ex-Gaussian mean, seconds (default 5) */
   dwellMu?: number;
+  /** the dwell's long tail, seconds (default 7) */
   dwellTau?: number;
+  /** reaction latency to a better option: ex-Gaussian mean, seconds (default 0.3) */
   reactMu?: number;
+  /** the latency's tail, seconds (default 0.3) */
   reactTau?: number;
+  /** a reactive switch needs a score this much above the current act's (default 0.05) */
   reactMargin?: number;
   /** false gives argmax with hysteresis (the canned path) */
   sample?: boolean;
@@ -226,18 +234,27 @@ export type CueResponse<A extends string> = { kind: "ignored"; latency: number }
 
 /** Options of a `CueLearner`: the injected rng, the action names, learning rates and the non compliance settings. */
 export interface LearnerOptions<A extends string> {
+  /** the random source; seededRng(n) gives the same run every time */
   rng: Rng;
+  /** the acts a cue can call */
   actions: readonly A[];
+  /** learning rate (default 0.35) */
   alpha?: number;
+  /** associability rate: how fast attention to a cue follows its surprise (default 0.3) */
   theta?: number;
+  /** eligibility trace time constant: how long after a cue a reward still credits it, seconds (default 1.2) */
   traceSeconds?: number;
   /** inhibition decay per minute (default 0.06) */
   inhibitionDecay?: number;
+  /** how fast rewarded acts get offered unasked (default 0.5) */
   offerRate?: number;
   /** base non compliance (default 0.25) */
   ignore?: number;
+  /** latency from cue to act: ex-Gaussian mean, seconds (default 0.45) */
   cueMu?: number;
+  /** the latency's tail, seconds (default 0.45) */
   cueTau?: number;
+  /** false removes non compliance and latency (the canned path) */
   noise?: boolean;
 }
 
