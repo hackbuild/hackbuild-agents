@@ -4,6 +4,17 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### One file per concern, 2026-11-30
+
+- `@hackbuild/agents-views` 0.2.6: the yard's human script is ten files in
+  its old order (rig, clip player, body, voice, acts, steering and gaze,
+  pose, tasks, mind, tick), and the dog brain adds its learning, drives,
+  choice and behaviours from their own files. The joined yard differs
+  only in comments, so the dog simulator's traces hold.
+- `@hackbuild/senses` 0.1.4: sight, smell, tracking and the occupancy
+  grid each have a file. `@hackbuild/drives` 0.1.4: drives, choice,
+  learning, sleep and the memory stream. The public exports are the same.
+
 ### Yard: the human back from an errand, 2026-11-30
 
 - `@hackbuild/agents-views` 0.2.5: a task or a treat while the human is
