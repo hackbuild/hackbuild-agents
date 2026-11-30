@@ -254,3 +254,11 @@ table.heat td.is-hi{color:#fff}
   .hchips .chip:nth-child(n+2){display:none}
 }
 @media (prefers-reduced-motion:reduce){.hb-yard *{transition:none!important;animation:none!important}}
+/* a phone: every control a finger meets is 44 px; a fine pointer keeps the original's density */
+@media (pointer:coarse){
+  #bSetup,.setup-head button,.eyewho button,#eyeFold,#vlmSel,#speedIn,#setupNameIn,.srow-sel{min-height:44px}
+  .eyewho button,#eyeFold{min-width:44px}
+  #tempo{height:44px}
+  .srow input[type=checkbox]{width:22px;height:22px}
+  .srow-name label{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+}

@@ -4,6 +4,14 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### Yard on a phone, 2026-11-29
+
+- `@hackbuild/agents-views` 0.2.4: on a coarse pointer every yard
+  control a finger meets is 44 px: the setup rows, their labels and
+  checkboxes, the name field, the close button, the eye card's who and
+  fold buttons, setup in the bar, the cortex and speed selects, the
+  tempo slider. A fine pointer keeps the original's density.
+
 ### Option docs, 2026-11-29
 
 - every option of `@hackbuild/senses` (`OdourOptions`, `VisionOptions`),
