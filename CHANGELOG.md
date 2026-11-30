@@ -4,6 +4,15 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### Yard: only the human leaves view when gone, 2026-11-30
+
+- `@hackbuild/agents-views` 0.2.7: 0.2.5 took every percept missing from
+  the scene out of the dog's view, so a hidden squirrel vanished at once
+  and the dog simulator's scent-trail, stroll-squirrel, phone-nudge and
+  phone-nudge-late traces left their goldens (its CI failed from 0.2.5).
+  Only the human out the gate leaves view now; all 13 public scenarios
+  match their goldens again (measured).
+
 ### One file per concern, 2026-11-30
 
 - `@hackbuild/agents-views` 0.2.6: the yard's human script is ten files in

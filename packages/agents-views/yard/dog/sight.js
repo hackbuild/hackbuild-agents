@@ -133,8 +133,10 @@ function sense(t) {
     p.net = Math.max(0, p.net - 0.02);
   }
   for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) delete percepts[k];
-  // a thing gone from the scene this frame (the human out the gate, a hidden squirrel) is no longer in view
-  for (const k in percepts) { const p = percepts[k]; if (p.frame !== t && p.vis) { p.vis = false; p.sal = 0; } }
+  // the human out the gate is no longer in view. A hidden squirrel keeps its last sighting: the dog
+  // watches where it went, and the scenario goldens were recorded on that (applying this to every
+  // percept changed scent-trail, stroll-squirrel and both phone nudges, measured)
+  { const p = percepts.you; if (p && p.frame !== t && p.vis) { p.vis = false; p.sal = 0; } }
 }
 // remembered position: errors grow with time but stay near the target (Fiset 2003)
 function memPos(p) { const age = Math.max(0, now - p.seen); return p.err ? p.pos.clone().addScaledVector(p.err, 0.25 * Math.sqrt(age / 60)) : p.pos.clone(); }
