@@ -4,6 +4,13 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### Drives: no import of its own entry, 2026-11-30
+
+- `@hackbuild/drives` 0.1.5: learning.ts imported `load` from the
+  package entry, which it never used; with strict import syntax that
+  stayed in the build as a circular import. Gone. `@hackbuild/agents-views`
+  0.2.8 moves its pin.
+
 ### Yard: only the human leaves view when gone, 2026-11-30
 
 - `@hackbuild/agents-views` 0.2.7: 0.2.5 took every percept missing from

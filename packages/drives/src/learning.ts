@@ -6,7 +6,6 @@
 import { assertReady } from "./load.js";
 import * as w from "./wasm/drives.js";
 import { opt, PKG, type Rng, seedFrom } from "./common.js";
-import { load } from "./index.js";
 
 /** What a `CueLearner` did on a cue: ignored it, did nothing it knows, or did an act (offered or cued) after a latency. */
 export type CueResponse<A extends string> = { kind: "ignored"; latency: number } | { kind: "none"; latency: number } | { kind: "act"; action: A; offered: boolean; latency: number };
