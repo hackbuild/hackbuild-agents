@@ -8,6 +8,7 @@ function throwBall(to) {
   startTask('throw', { to, user: true }, 'you asked him to throw');
 }
 function tossTreat(noReward) {
+  humBack();
   if (!noReward) brain.reward(ON('L.learn') ? 0.5 : 1, 'treat');
   const near = dist2(dog.pos, YOU) < 1.6;
   if (near && !noReward) { brain.d.hunger = clamp(brain.d.hunger - 0.08, 0, 1); brain.say('crunch, thank you', 1.6); return; }

@@ -121,6 +121,7 @@ function sense(t) {
     if (o.id === 'ball' && ball.held) vis = false;
     if (brain.cur === 'sleep' && dog.posture.down > 0.7 && (!ON('L.sleep') || brain.stage === 'nrem' || brain.stage === 'rem')) vis = false;
     const p = percepts[o.id] || (percepts[o.id] = { id: o.id, seen: -1e9, pos: V3(), vis: false, sal: 0, kind: o.kind || o.id, net: 0 });
+    p.frame = t;
     // read only tap: a sense event when something comes into view after 3 s out of it
     if (vis && !p.vis && t - p.seen > 3) p.ev = EV.emit({ agent: 'dog', kind: 'sense', sense: 'eye', text: (p.seen > -1e8 ? 'saw ' : 'first saw ') + (o.id === 'you' ? 'moheeb' : o.id.replace(/\d+$/, '')) + ' at ' + dist.toFixed(1) + ' m' });
     p.vis = vis; p.obj = o.obj; p.dist = dist; p.speed = speed;
@@ -132,6 +133,8 @@ function sense(t) {
     p.net = Math.max(0, p.net - 0.02);
   }
   for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) delete percepts[k];
+  // a thing gone from the scene this frame (the human out the gate, a hidden squirrel) is no longer in view
+  for (const k in percepts) { const p = percepts[k]; if (p.frame !== t && p.vis) { p.vis = false; p.sal = 0; } }
 }
 // remembered position: errors grow with time but stay near the target (Fiset 2003)
 function memPos(p) { const age = Math.max(0, now - p.seen); return p.err ? p.pos.clone().addScaledVector(p.err, 0.25 * Math.sqrt(age / 60)) : p.pos.clone(); }

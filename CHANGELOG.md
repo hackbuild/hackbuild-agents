@@ -4,6 +4,17 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### Yard: the human back from an errand, 2026-11-30
+
+- `@hackbuild/agents-views` 0.2.5: a task or a treat while the human is
+  out on an errand brings him back through the gate (he was left flagged
+  away, so the dog could not see him, would not greet, beg or fetch, and
+  the minds panel said away on an errand while he stood in the yard); the
+  dog greets him for the time he was gone. A thing gone from the scene,
+  such as the human out the gate, leaves the dog's view instead of staying
+  seen. His mind's reply is spoken only from its SAY line, so a reply in
+  the dog's SAW, THOUGHT or GOAL shape is never read out in his voice.
+
 ### Yard on a phone, 2026-11-29
 
 - `@hackbuild/agents-views` 0.2.4: on a coarse pointer every yard

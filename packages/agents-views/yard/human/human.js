@@ -223,7 +223,18 @@ function handPos(out = V3()) { return HUM.hand ? HUM.hand.getWorldPosition(out) 
 const TASK_LAYERS = { get_ball: ['kneel'], pet: ['kneel', 'crouch'], feed: ['kneel'] };
 // read only tap: where the next task comes from (rule, routine, mind, you), set by the caller
 let humSrcNext = null;
+// back through the gate early: a task or a treat while he is out ends the errand, so the dog's
+// senses and the minds panel see him again and the dog greets him for the time he was gone
+function humBack() {
+  if (!HUM.away) return;
+  const T = HUM.task, hours = T && T.name === 'errand' ? T.args.hours * Math.min(1, (now - HUM.awayT0) / Math.max(HUM.awayDur, 1e-3)) : 0.5;
+  HUM.away = false; HUM.root.visible = true;
+  brain.reunion(hours);
+  // a treat leaves the errand running: it goes on from the walk back to his seat
+  if (T && T.name === 'errand') T.s = 'back';
+}
 function startTask(name, args = {}, why = '') {
+  if (name !== 'errand') humBack();
   const src = humSrcNext || (args.user ? 'you' : 'task'); humSrcNext = null;
   if (src === 'rule') HUM.lastPlan = { at: now, rule: why, choice: name };
   HUM.taskEv = EV.emit({ agent: 'human', kind: 'act', text: name.replace('_', ' ') + (why ? ', ' + why : ''), cause: src === 'rule' && /dog/.test(why) ? brain.evAct || null : src === 'mind' ? HUM.mindEv || null : null });
@@ -700,7 +711,8 @@ DO: one of ${HUM_DO.join(', ')}`;
     vlmLog({ t: callT, who: 'human', kind: 'think', prompt, text: txt, ms: r.ms, tokens: r.tokens, ok: true });
     HUM.mindEv = EV.emit({ agent: 'human', kind: 'model', text: 'his mind replied in ' + (r.ms / 1000).toFixed(1) + ' s: ' + txt.replace(/\s+/g, ' ').slice(0, 90) });
     humSrcNext = 'mind';
-    const say = ((txt.match(/SAY:\s*(.+)/i) || [])[1] || txt.split('\n')[0] || '').replace(/^["']|["']$/g, '').replace(new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g'), ',').trim();
+    // only a SAY line is spoken: a small model that answers in the dog's SAW, THOUGHT or GOAL shape says nothing
+    const say = ((txt.match(/^\s*SAY:\s*(.+)$/im) || [])[1] || '').replace(/^["']|["']$/g, '').replace(new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g'), ',').trim();
     const doL = ((txt.match(/DO:\s*(.+)/i) || [])[1] || '').toLowerCase();
     if (vlm.last) vlm.last.plan = { say, do: doL };
     $('humMind').textContent = 'say: ' + say + '\ndo: ' + (doL || '?') + '  (' + (r.ms / 1000).toFixed(1) + ' s)';
