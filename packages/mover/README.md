@@ -49,6 +49,8 @@ console.log(walkers.map((w) => `${w.state.id} at ${w.state.x.toFixed(2)}, ${w.st
 
 The [mover page](https://hackbuild.github.io/hackbuild-agents/mover/) runs capsule movers in a yard: a held passing side, timed yields, a bench of several parts and the stall detector, with the code beside it.
 
+In the suite: [hackbuild-suite mover](https://hackbuild.github.io/hackbuild-suite/#/lib/mover).
+
 ## Concepts
 
 ### a world of capsules and colliders

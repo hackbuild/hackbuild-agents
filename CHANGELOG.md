@@ -4,6 +4,15 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### Patch releases for the single file builds and docs, 2026-11-30
+
+- senses 0.1.5: `senses-three.iife.js` reads `globalThis.THREE` and stops
+  with a message naming the fix when it is missing; docs/concepts.md shows
+  the page (a module script, then the build with defer). agents-views
+  0.2.9 moves its senses pin. No module code changed.
+- READMEs link the suite's current pages in place of old routes, and the
+  senses, mover and scenario READMEs link their suite pages.
+
 ### Drives: no import of its own entry, 2026-11-30
 
 - `@hackbuild/drives` 0.1.5: learning.ts imported `load` from the

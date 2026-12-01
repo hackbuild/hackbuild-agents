@@ -53,6 +53,7 @@ console.log(`dog at ${dog.x.toFixed(2)}, ${dog.z.toFixed(2)}; the bowl is at 0, 
 
 - The package page shows the saliency map on a rendered view, eye depth into the grid, percept memory, the plume and the tracker: [hackbuild-agents/senses](https://hackbuild.github.io/hackbuild-agents/senses/).
 - The [dog simulator](https://hackbuild.github.io/dog-simulator/) uses `localizeSound`, `angularSize` and `timeToContact` for hearing and startles.
+- In the suite: [hackbuild-suite senses](https://hackbuild.github.io/hackbuild-suite/#/lib/senses).
 
 ## Concepts
 

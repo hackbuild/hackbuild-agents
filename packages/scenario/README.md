@@ -49,6 +49,8 @@ process.exitCode = reportPasses(report) ? 0 : 1;
 
 The [scenario page](https://hackbuild.github.io/hackbuild-agents/scenario/) explains the runner with its install line and code. The [dog simulator](https://hackbuild.github.io/dog-simulator/) is the sim its scenarios drive: its runner opens the built app with `#test&seed=N`, steps it in lockstep and compares the traces with its goldens.
 
+In the suite: [hackbuild-suite scenario](https://hackbuild.github.io/hackbuild-suite/#/lib/scenario).
+
 ## Concepts
 
 ### the page contract

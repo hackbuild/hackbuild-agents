@@ -45,7 +45,7 @@ for (let t = 0; t <= 60; t += 0.1) {
 
 ## Live example
 
-The [drives page](https://hackbuild.github.io/hackbuild-agents/drives/) runs a dog in a yard on these drives: needs grow, the chooser logs why, and a thrown ball makes fetch reactive. The suite example [a creature with drives](https://hackbuild.github.io/hackbuild-suite/#/examples/think/drives) shows the same brain with its bars, and the [dog simulator](https://hackbuild.github.io/dog-simulator/) runs its dog on this package.
+The [drives page](https://hackbuild.github.io/hackbuild-agents/drives/) runs a dog in a yard on these drives: needs grow, the chooser logs why, and a thrown ball makes fetch reactive. The suite example [a creature with drives](https://hackbuild.github.io/hackbuild-suite/#/recipes/think/drives) shows the same brain with its bars, and the [dog simulator](https://hackbuild.github.io/dog-simulator/) runs its dog on this package.
 
 ## Concepts
 

@@ -48,7 +48,7 @@ console.log(camera.position.toArray(), follow.dist);
 ## Live example
 
 - The package page runs every rig on one moving target: [hackbuild-agents/cameras](https://hackbuild.github.io/hackbuild-agents/cameras/).
-- The suite example: [a camera that follows](https://hackbuild.github.io/hackbuild-suite/#/examples/think/cameras).
+- The suite example: [a camera that follows](https://hackbuild.github.io/hackbuild-suite/#/recipes/think/cameras).
 - The [dog simulator](https://hackbuild.github.io/dog-simulator/) uses the follow camera for its side view.
 
 ## Concepts
