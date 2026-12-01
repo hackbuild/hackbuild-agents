@@ -24,7 +24,20 @@ A `Chooser` decision carries the reason, the sampling probability, every utility
 
 ## builds that run from file://
 
-Each package has a classic script build, such as `dist/drives.iife.js`, that sets a `Hackbuild<Pkg>` global with any wasm inlined. Chrome refuses module scripts and dynamic imports of file URLs on a page opened from disk, so a page saved to disk uses that script.
+Each package except scenario has a classic script build, such as `dist/drives.iife.js`, that sets a `Hackbuild<Pkg>` global with any wasm inlined. Chrome refuses dynamic imports of file URLs on a page opened from disk, so a page saved to disk uses that script.
+
+The senses eye, `dist/senses-three.iife.js`, reads `THREE` from the page. three 0.160 and later ship no classic script that sets it, so set it from a module script and load the build with `defer`. Module scripts and deferred scripts run in document order once the page is parsed, so the build runs after three:
+
+```html
+<script type="module">
+  import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js";
+  globalThis.THREE = THREE;
+</script>
+<script defer src="senses.iife.js"></script>
+<script defer src="senses-three.iife.js"></script>
+```
+
+On a page opened from disk, three has to come from an https URL like this one: Chrome refuses a module script read from a file URL. A build that finds no `THREE` stops at once with `@hackbuild/senses: no THREE on the page`, followed by this fix. tools/check-browser.mjs opens every build that reads `THREE` both ways in headless Chrome, three coming from a local server with CORS in place of the CDN.
 
 ## numbers carry a label
 

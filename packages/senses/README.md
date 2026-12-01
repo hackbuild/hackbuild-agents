@@ -86,7 +86,7 @@ Saliency and the grid take a `CameraArray`: position, right, up and back vectors
 
 ### pages opened from file://
 
-`dist/senses.iife.js` is a classic script that defines `HackbuildSenses` with the wasm inlined and needs nothing on the page. The eye is a second classic script, `dist/senses-three.iife.js` (`@hackbuild/senses/three-iife`), that defines `HackbuildSensesThree` and reads `THREE` from the page; three 0.186 ships no classic script, so set `window.THREE` from a module first.
+`dist/senses.iife.js` is a classic script that defines `HackbuildSenses` with the wasm inlined and needs nothing on the page. The eye is a second classic script, `dist/senses-three.iife.js` (`@hackbuild/senses/three-iife`), that defines `HackbuildSensesThree` and reads `THREE` from the page; three 0.186 ships no classic script, so set `globalThis.THREE` from a module script and load this file with `defer` ([how](../../docs/concepts.md#builds-that-run-from-file)).
 
 ## API overview
 

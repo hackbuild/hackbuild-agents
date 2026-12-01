@@ -25,6 +25,14 @@ const step = (cmd, args) => {
 if (existsSync(join(root, "crates", name))) step("node", ["tools/build-wasm.mjs", name]);
 step("npx", ["tsc", "-p", join(pkg, "tsconfig.json")]);
 if (existsSync(join(pkg, "src", "wasm"))) cpSync(join(pkg, "src", "wasm"), join(pkg, "dist", "wasm"), { recursive: true });
+// three 0.160 and later ship no classic script, so a page sets
+// globalThis.THREE from a module script and loads this file with defer
+// (docs/concepts.md, builds that run from file://). Without it the file
+// stops with that fix instead of a ReferenceError.
+const threeGuard = (pkgName) => (chunk) =>
+  chunk.imports.includes("three")
+    ? `if (!globalThis.THREE) throw new Error(${JSON.stringify(`@hackbuild/${pkgName}: no THREE on the page. import three in a module script, set globalThis.THREE, then load this file with defer.`)});`
+    : "";
 const global = globalName ?? `Hackbuild${name.replace(/(^|-)(\w)/g, (_, _d, c) => c.toUpperCase())}`;
 const peers = Object.keys(JSON.parse(readFileSync(join(pkg, "package.json"), "utf8")).peerDependencies ?? {});
 // src/single.ts is the main single file; each src/single-<part>.ts adds
@@ -38,7 +46,7 @@ for (const [entry, part] of entries) {
     input: join(pkg, "src", entry),
     external: esm ? (id) => id.startsWith("node:") || peers.some((p) => id === p || id.startsWith(`${p}/`)) : ["three"],
     platform: esm ? "node" : "browser",
-    output: esm ? { file, format: "esm", codeSplitting: false } : { file, format: "iife", name: g, globals: { three: "THREE" }, codeSplitting: false },
+    output: esm ? { file, format: "esm", codeSplitting: false } : { file, format: "iife", name: g, globals: { three: "globalThis.THREE" }, intro: threeGuard(name), codeSplitting: false },
     transform: esm ? {} : { define: { "import.meta": "{}" } },
     logLevel: "warn",
   });
