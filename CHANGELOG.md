@@ -4,6 +4,15 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### agents-views 0.2.10, 2026-12-01
+
+- yard: the dog smells at its nose as well as under its body, and its
+  sniff search reads the ground one step around the nose. A chase left
+  the body about 0.75 m short of the squirrel's trail at the tree, so
+  the search found that trail on 1 of 6 seeds; 5 of 6 now (dog
+  simulator scenario scent-trail, measured). Two of the 13 public
+  dog simulator traces move (scent-trail, phone-nudge-late).
+
 ### Patch releases for the single file builds and docs, 2026-11-30
 
 - senses 0.1.5: `senses-three.iife.js` reads `globalThis.THREE` and stops

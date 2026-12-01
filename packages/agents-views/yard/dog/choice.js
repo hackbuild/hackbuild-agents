@@ -7,7 +7,7 @@ Object.assign(brain, {
     const ballMoving = ballP && ballP.vis && ballP.speed > 1.2;
     const ballAtYou = ball && !ball.held && bodyPos(ball).distanceTo(V3(YOU.x, bodyPos(ball).y, YOU.z)) < 1.3;
     const nearYou = Math.hypot(dog.pos.x - YOU.x, dog.pos.z - YOU.z) < 1.8, youDist = dist2(dog.pos, YOU);
-    const sc = scentAt(dog.pos.x, dog.pos.z), youVis = percepts.you && percepts.you.vis;
+    const sc = smellAt(scentAt), youVis = percepts.you && percepts.you.vis;
     const sleepy = ON('L.sleep') ? 0.8 * this.Sp + 0.5 * (this.circ ?? 0.3) : d.fatigue;
     if (ON('L.drives')) {
       const G = (b, s = 1) => this.gain(EFFECT[b], s);

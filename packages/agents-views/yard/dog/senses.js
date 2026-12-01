@@ -128,6 +128,17 @@ function trailDir(p, prev) {
 }
 function puffConc(x, z) { let c = 0; for (const p of puffs) { const s2 = 0.0025 + 0.03 * p.age, dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 < 9 * s2) c += p.m * 0.012 / s2 * Math.exp(-d2 / (2 * s2)); } return c; }
 function groundConc(x, z) { const i = tgi(x, z); return i < 0 ? 0 : trail[i] * 0.5; }
+// what the dog smells where it stands: the stronger of the field under its body and at its nose,
+// and with `reach` the ground one step around the nose as well, as a sniffing sweep covers. A
+// chase stops the body about 0.75 m short of the squirrel's trail at its tree (measured), so the
+// search found that trail on 1 of 6 seeds, and 5 of 6 with the nose and its reach (dog simulator
+// scenario scent-trail, measured)
+function smellAt(field, reach = 0) {
+  const n = headWorld(dog.noseL, V3());
+  let m = Math.max(field(dog.pos.x, dog.pos.z), field(n.x, n.z));
+  if (reach) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) m = Math.max(m, field(n.x + dx * reach, n.z + dz * reach));
+  return m;
+}
 // scent at a point: the plume model, or the older smooth gaussian field when the layer is off
 function scentAt(x, z) {
   if (ON('L.plume')) return puffConc(x, z) + groundConc(x, z);
@@ -171,7 +182,7 @@ function sniffRun(B, dt) {
   }
   const S = B.sn || (B.sn = { mode: 'cast', side: RNG() < 0.5 ? 1 : -1, amp: 0.8, wp: null, t: 0 });
   const up = V3(-wind.v.x, 0, -wind.v.z); if (up.lengthSq() < 1e-4) up.set(Math.sin(dog.yaw), 0, Math.cos(dog.yaw)); up.normalize();
-  const cross = V3(-up.z, 0, up.x), lr = sniff.cL - sniff.cR, gnd = groundConc(dog.pos.x, dog.pos.z);
+  const cross = V3(-up.z, 0, up.x), lr = sniff.cL - sniff.cR, gnd = smellAt(groundConc, TGS / TG);
   S.t += dt;
   // ground trail: a deciding phase of 3 to 5 s at half speed over a few footprints, then follow toward the fresher end (Thesen 1993, Hepper and Wells 2005)
   if (gnd > 0.08 && S.mode !== 'decide' && S.mode !== 'trail' && (!S.trailDone || now - S.trailDone > 15)) { S.mode = 'decide'; S.dEnd = now + ORG.exg(3.2, 0.5, 1); S.wp = null; }
@@ -182,7 +193,7 @@ function sniffRun(B, dt) {
     return;
   }
   if (S.mode === 'trail') {
-    if (!S.wp || motor.done) { const d = trailDir(dog.pos, S.tdir); if (!d || groundConc(dog.pos.x, dog.pos.z) < 0.03) { S.mode = 'cast'; S.trailDone = now; S.wp = null; } else { S.tdir = d; S.wp = dog.pos.clone().addScaledVector(d, 1.5); pushOut(S.wp, 0.4); motor.done = false; } }
+    if (!S.wp || motor.done) { const d = trailDir(dog.pos, S.tdir); if (!d || smellAt(groundConc) < 0.03) { S.mode = 'cast'; S.trailDone = now; S.wp = null; } else { S.tdir = d; S.wp = dog.pos.clone().addScaledVector(d, 1.5); pushOut(S.wp, 0.4); motor.done = false; } }
     if (S.wp) { motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = 0.9; motor.stopDist = 0.3; }
     dog.head.tPitch = 0.9 - dog.bodyPitch + (NG.active ? 0.25 : 0); dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
     if (S.t > 24) { B.done = true; B.sn = null; }
