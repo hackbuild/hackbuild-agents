@@ -369,6 +369,31 @@ describe("learner, sleep and memory", () => {
     expect(s.stageT).toBeGreaterThanOrEqual(0);
   });
 
+  it("a host stream that throws leaves the sleep as it was and usable", () => {
+    const s = new Sleep({ rng: seededRng(3), pressure: 0.9 });
+    const r = seededRng(4);
+    s.lieDownWith(r);
+    // step into a transition, where the machine draws
+    let k = 0;
+    const boom = () => {
+      throw new Error("no draw");
+    };
+    for (; k < 1000 && s.stage === "onset"; k++) {
+      const t = s.stageT;
+      try {
+        s.stepWith(k % 2 ? r : boom, 0.1, 0.5);
+      } catch (e) {
+        expect((e as Error).message).toBe("no draw");
+        expect([s.stage, s.stageT]).toEqual(["onset", t]);
+      }
+    }
+    expect(s.stage).toBe("nrem");
+    expect(() => s.lieDownWith(boom)).toThrow("no draw");
+    expect(s.stage).toBe("nrem");
+    s.wakeUp();
+    expect(s.stage).toBe("awake");
+  });
+
   it("memory retrieval ranks a relevant important memory first", () => {
     const m = new MemoryStream();
     m.add("saw a squirrel", 1, 0);

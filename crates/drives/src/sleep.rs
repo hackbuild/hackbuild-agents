@@ -73,6 +73,7 @@ impl Stage {
     }
 }
 
+#[derive(Clone)]
 pub struct Sleep {
     pub cfg: SleepConfig,
     /// sleep pressure 0 to 1

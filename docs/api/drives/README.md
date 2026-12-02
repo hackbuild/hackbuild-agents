@@ -1201,15 +1201,7 @@ new Sleep(o): Sleep;
 
 | Parameter | Type |
 | ------ | ------ |
-| `o` | \{ `down?`: `number`; `enough?`: `number`; `nrem?`: `number`; `pressure?`: `number`; `rem?`: `number`; `rng`: [`Rng`](#rng); `up?`: `number`; `wake?`: `number`; \} |
-| `o.down?` | `number` |
-| `o.enough?` | `number` |
-| `o.nrem?` | `number` |
-| `o.pressure?` | `number` |
-| `o.rem?` | `number` |
-| `o.rng` | [`Rng`](#rng) |
-| `o.up?` | `number` |
-| `o.wake?` | `number` |
+| `o` | `object` & [`SleepConfig`](#sleepconfig) |
 
 ###### Returns
 
@@ -1263,7 +1255,39 @@ get stage(): SleepStage;
 
 [`SleepStage`](#sleepstage-1)
 
+##### stageT
+
+###### Get Signature
+
+```ts
+get stageT(): number;
+```
+
+Game minutes spent in the current stage.
+
+###### Returns
+
+`number`
+
 #### Methods
+
+##### configure()
+
+```ts
+configure(o): void;
+```
+
+Replaces the config: every field not given goes back to its default.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `o` | [`SleepConfig`](#sleepconfig) |
+
+###### Returns
+
+`void`
 
 ##### fatigue()
 
@@ -1314,6 +1338,25 @@ lieDown(negative?): void;
 
 | Parameter | Type | Default value |
 | ------ | ------ | ------ |
+| `negative?` | `boolean` | `false` |
+
+###### Returns
+
+`void`
+
+##### lieDownWith()
+
+```ts
+lieDownWith(rng, negative?): void;
+```
+
+lieDown drawing from `rng` instead of the stream seeded at construction.
+
+###### Parameters
+
+| Parameter | Type | Default value |
+| ------ | ------ | ------ |
+| `rng` | [`Rng`](#rng) | `undefined` |
 | `negative?` | `boolean` | `false` |
 
 ###### Returns
@@ -1381,6 +1424,35 @@ Returns true when the sleep ended on its own.
 | ------ | ------ | ------ |
 | `gameMinutes` | `number` | `undefined` |
 | `hour` | `number` | `undefined` |
+| `negative?` | `boolean` | `false` |
+
+###### Returns
+
+`boolean`
+
+##### stepWith()
+
+```ts
+stepWith(
+   rng, 
+   gameMinutes, 
+   clock, 
+   negative?
+): boolean;
+```
+
+step drawing from `rng` instead of its own stream, with the body clock
+value (0 to 1) given in place of the hour: a host that shares one random
+stream across its systems keeps its draw order. Returns true when the
+sleep ended on its own.
+
+###### Parameters
+
+| Parameter | Type | Default value |
+| ------ | ------ | ------ |
+| `rng` | [`Rng`](#rng) | `undefined` |
+| `gameMinutes` | `number` | `undefined` |
+| `clock` | `number` | `undefined` |
 | `negative?` | `boolean` | `false` |
 
 ###### Returns
@@ -1563,6 +1635,23 @@ The input of `settled`: the remaining error, the current rate and the elapsed ti
 | <a id="property-maxrate"></a> `maxRate?` | `number` | largest rate that counts as settled (default 0.4 rad/s) |
 | <a id="property-rate"></a> `rate` | `number` | current rate, for a turn the angular speed in rad/s |
 | <a id="property-timeout"></a> `timeout?` | `number` | give up after this many seconds (default 3) |
+
+***
+
+### SleepConfig
+
+The tunable lengths and rates of the sleep machine; a missing field keeps the default.
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="property-down"></a> `down?` | `number` |
+| <a id="property-enough"></a> `enough?` | `number` |
+| <a id="property-nrem"></a> `nrem?` | `number` |
+| <a id="property-rem"></a> `rem?` | `number` |
+| <a id="property-up"></a> `up?` | `number` |
+| <a id="property-wake"></a> `wake?` | `number` |
 
 ## Type Aliases
 

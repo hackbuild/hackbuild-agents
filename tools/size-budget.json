@@ -8,9 +8,9 @@
       "dist/cameras.iife.js": 3366
     },
     "@hackbuild/drives": {
-      "main: dist/index.js bundled": 76808,
-      "dist/wasm/drives_bg.wasm": 48773,
-      "dist/drives.iife.js": 76857
+      "main: dist/index.js bundled": 79207,
+      "dist/wasm/drives_bg.wasm": 50069,
+      "dist/drives.iife.js": 79260
     },
     "@hackbuild/mover": {
       "main: dist/index.js bundled": 7317,

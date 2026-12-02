@@ -4,6 +4,22 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### drives 0.1.6, agents-views 0.2.12, 2026-12-02
+
+- drives: Sleep takes a host's own random stream. lieDownWith(rng) and
+  stepWith(rng, minutes, clock) draw from the stream given, in the same
+  order as the stream seeded at construction would, and stepWith takes
+  the body clock value (0 to 1) in place of the hour; configure() sets
+  the stage lengths and the wake chance live, stageT reads the time in
+  the current stage. A host that shares one stream across its systems
+  keeps its draw order. A throw from that stream reaches the caller
+  and leaves the machine as it was.
+- yard: the stage machine of one sleep (onset, NREM, REM, brief wake)
+  is the library's Sleep, stepped on the yard's stream with its
+  tunables read each tick; the yard keeps its own sleep pressure rule
+  and the walk and circle before lying down. Step 2 of moving the yard
+  onto the libraries.
+
 ### agents-views 0.2.11, 2026-12-02
 
 - yard: the dog's drive, the reward of each act and the body clock now

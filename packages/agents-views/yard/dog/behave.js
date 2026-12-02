@@ -210,7 +210,8 @@ function sleepRun(B, dt) {
   sleepShape(); SLEEP.pressure = B.Sp;
   if (SLEEP.stepWith(RNG, gm, B.circ ?? 0.3, neg)) { B.wake('slept enough'); return; }
   if (s0 === 'rem' && SLEEP.stage !== 'rem') O.rem = 0;
-  B.stage = SLEEP.stage;
+  // a dog that reached its spot with L.sleep off never lay down in the machine: its stage stays as it was
+  if (SLEEP.stage !== 'awake') B.stage = SLEEP.stage;
   if (RNG() < dt * 0.1 && B.stage === 'nrem') B.say(pick(LINES.sleep), 2.5);
   B.hypT = (B.hypT || 0) + dt; if (B.hypT > 0.5) { B.hypT = 0; B.hyp.push(B.stage); if (B.hyp.length > 160) B.hyp.shift(); }
 }

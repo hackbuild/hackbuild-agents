@@ -325,24 +325,41 @@ Checks the real condition with a timeout, in place of a flag.
 
 ```ts
 class Sleep {
-  constructor(o: { down?: number; enough?: number; nrem?: number; pressure?: number; rem?: number; rng: Rng; up?: number; wake?: number });
+  constructor(o: { pressure?: number; rng: Rng } & SleepConfig);
   readonly inner: Sleep;
   pressure: number;
   readonly stage: SleepStage;
+  readonly stageT: number;
+  configure(o: SleepConfig): void;
   fatigue(hour: number, running?: boolean): number;
   free(): void;
   hypnogram(): SleepStage[];
   lieDown(negative?: boolean): void;
+  lieDownWith(rng: Rng, negative?: boolean): void;
   pressureStep(gameHours: number, activity?: number): void;
   sample(): void;
   sleepiness(hour: number): number;
   step(gameMinutes: number, hour: number, negative?: boolean): boolean;
+  stepWith(rng: Rng, gameMinutes: number, clock: number, negative?: boolean): boolean;
   wakeThreshold(): number;
   wakeUp(): void;
 }
 ```
 
 Sleep pressure, body clock and the stage machine of one sleep.
+
+```ts
+interface SleepConfig {
+  down?: number;
+  enough?: number;
+  nrem?: number;
+  rem?: number;
+  up?: number;
+  wake?: number;
+}
+```
+
+The tunable lengths and rates of the sleep machine; a missing field keeps the default.
 
 ```ts
 type SleepStage = "awake" | "onset" | "nrem" | "rem" | "wake"
