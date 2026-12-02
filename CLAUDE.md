@@ -23,7 +23,7 @@ How an agent works in hackbuild-agents. RULES.md is absolute and wins over this 
 ## What lives here
 
     crates/      Rust cores: senses (saliency, plume, trail grids), drives
-    packages/    @hackbuild/tunables, senses, drives, world, mover, cameras, scenario
+    packages/    @hackbuild/tunables, senses, drives, mover, cameras, scenario, agents-views
 
 The family plan and the research behind each package are kept outside this repository by the
 owner. Packages in the sibling repos (hackbuild-motion, hackbuild-browser-ai, hackbuild-agents,
