@@ -4,6 +4,17 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### agents-views 0.2.11, 2026-12-02
+
+- yard: the dog's drive, the reward of each act and the body clock now
+  come from @hackbuild/drives (Drives.distance, Drives.rewardOf,
+  bodyClock; its wasm inlined so the yard still starts from file://),
+  the first step of moving the yard onto the libraries. The yard's own
+  copies are gone. All 13 public dog simulator scenarios keep every
+  row, probe and event; only the trace hash, which folds in the full
+  precision state each step, moves (the wasm's exp and pow differ from
+  the browser's in the last bit), so the goldens were recorded again.
+
 ### agents-views 0.2.10, 2026-12-01
 
 - yard: the dog smells at its nose as well as under its body, and its
