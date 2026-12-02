@@ -1,13 +1,20 @@
 // dog brain: drives. Hunger, fatigue, play, social, curiosity and prey move with the body clock and
-// what happens, and each tick turns them into signals for the choice.
+// what happens, and each tick turns them into signals for the choice. The drive, the reward of an act
+// and the body clock come from @hackbuild/drives (Keramati and Gutkin 2011 drive reduction; the agents
+// audit found the library's numbers equal the yard's own to 1.1e-15 over 3,339 states).
+HDRIVE.loadSync(DRIVES_WASM());
+const DRIVE_KEYS = ['hunger', 'fatigue', 'play', 'social', 'curiosity', 'prey'];
+const DRIVES = new HDRIVE.Drives({ hunger: 1, fatigue: 1, play: 0.8, social: 0.9, curiosity: 0.6, prey: 1.1 });
+// every deficit named, a missing one read as 0, as the yard's own sum did
+const fullDrives = (h) => { const o = {}; for (const k of DRIVE_KEYS) o[k] = h[k] || 0; return o; };
+const driveShape = () => DRIVES.setShape(TV('Br.driveN'), TV('Br.driveM'), TV('Br.gain'));
+ENV.dispose(() => DRIVES.free());
 Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
-  driveD(h) { const n = TV('Br.driveN'), m = TV('Br.driveM'), w = { hunger: 1, fatigue: 1, play: 0.8, social: 0.9, curiosity: 0.6, prey: 1.1 }; let s = 0; for (const k in w) s += w[k] * Math.pow(Math.max(h[k] || 0, 0), n); return Math.pow(s, 1 / m); },
-  gain(K, scale = 1) { const h = Object.assign({}, this.d); for (const k in K) h[k] = clamp(h[k] + K[k] * (K[k] < 0 ? scale : 1), 0, 1); return TV('Br.gain') * (this.driveD(this.d) - this.driveD(h)); },
-  bodyClock(h) { // sleepiness from the body clock: activity peaks near 7 and 19 with a midday dip (Scientific Reports 2020)
-    const day = ss(5.5, 7.5, h) * (1 - ss(20, 22.5, h)), pk = Math.exp(-Math.pow((h - 7) / 1.6, 2)) + Math.exp(-Math.pow((h - 19) / 1.6, 2)), dip = Math.exp(-Math.pow((h - 13.5) / 1.8, 2));
-    return clamp(1 - (0.6 * day + 0.45 * pk - 0.22 * dip), 0, 1);
-  },
+  driveD(h) { driveShape(); return DRIVES.distance(fullDrives(h)); },
+  gain(K, scale = 1) { driveShape(); DRIVES.set(fullDrives(this.d)); return DRIVES.rewardOf(K, scale); },
+  // sleepiness from the body clock: activity peaks near 7 and 19 with a midday dip (Scientific Reports 2020)
+  bodyClock(h) { return HDRIVE.bodyClock(h); },
   tick(dt) {
     const d = this.d, tempo = +$('tempo').value, org = ON('L.organic');
     const moving = Math.abs(dog.v);

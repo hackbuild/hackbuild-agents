@@ -75,6 +75,8 @@ export function yardSource() {
     "import * as HTUNE from '@hackbuild/tunables';",
     "import * as HSENSE from '@hackbuild/senses';",
     "import * as HDRIVE from '@hackbuild/drives';",
+    // the drives wasm, inlined so the yard starts from file:// with no fetch
+    "import { wasmBytes as DRIVES_WASM } from '@hackbuild/drives/inline';",
     "import * as HCAM from '@hackbuild/cameras';",
     "import * as HWEIGHT from '@hackbuild/weights';",
     "import * as HBV from '@virgilvox/hackbuild-ui/vanilla';",
