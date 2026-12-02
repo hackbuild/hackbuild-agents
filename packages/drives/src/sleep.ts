@@ -11,12 +11,31 @@ import { opt, PKG, type Rng, seedFrom } from "./common.js";
 export type SleepStage = "awake" | "onset" | "nrem" | "rem" | "wake";
 const STAGES: SleepStage[] = ["awake", "onset", "nrem", "rem", "wake"];
 
+/** The tunable lengths and rates of the sleep machine; a missing field keeps the default. */
+export interface SleepConfig {
+  up?: number;
+  down?: number;
+  nrem?: number;
+  rem?: number;
+  wake?: number;
+  enough?: number;
+}
+const cfgArray = (o: SleepConfig) => Float64Array.from([o.up, o.down, o.nrem, o.rem, o.wake, o.enough].map(opt));
+
 /** Sleep pressure, body clock and the stage machine of one sleep. */
 export class Sleep {
   readonly inner: w.Sleep;
-  constructor(o: { rng: Rng; pressure?: number; up?: number; down?: number; nrem?: number; rem?: number; wake?: number; enough?: number }) {
+  constructor(o: { rng: Rng; pressure?: number } & SleepConfig) {
     assertReady(PKG);
-    this.inner = new w.Sleep(Float64Array.from([o.up, o.down, o.nrem, o.rem, o.wake, o.enough].map(opt)), o.pressure ?? 0.25, seedFrom(o.rng));
+    this.inner = new w.Sleep(cfgArray(o), o.pressure ?? 0.25, seedFrom(o.rng));
+  }
+  /** Replaces the config: every field not given goes back to its default. */
+  configure(o: SleepConfig): void {
+    this.inner.configure(cfgArray(o));
+  }
+  /** Game minutes spent in the current stage. */
+  get stageT(): number {
+    return this.inner.stageT;
   }
   get pressure(): number {
     return this.inner.pressure;
@@ -41,6 +60,19 @@ export class Sleep {
   }
   wakeUp(): void {
     this.inner.wakeUp();
+  }
+  /** lieDown drawing from `rng` instead of the stream seeded at construction. */
+  lieDownWith(rng: Rng, negative = false): void {
+    this.inner.lieDownWith(negative, rng);
+  }
+  /**
+   * step drawing from `rng` instead of its own stream, with the body clock
+   * value (0 to 1) given in place of the hour: a host that shares one random
+   * stream across its systems keeps its draw order. Returns true when the
+   * sleep ended on its own.
+   */
+  stepWith(rng: Rng, gameMinutes: number, clock: number, negative = false): boolean {
+    return this.inner.stepWith(gameMinutes, clock, negative, rng);
   }
   /** Returns true when the sleep ended on its own. */
   step(gameMinutes: number, hour: number, negative = false): boolean {

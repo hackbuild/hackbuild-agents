@@ -323,6 +323,52 @@ describe("learner, sleep and memory", () => {
     expect(s.hypnogram().length).toBe(60);
   });
 
+  it("sleep steps on the host's stream in the host's draw order, with live config", () => {
+    // a JS mulberry32 counted draw by draw: the machine draws only from it
+    const host = (seed: number) => {
+      let a = seed >>> 0;
+      const f = () => {
+        f.n++;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      f.n = 0;
+      return f;
+    };
+    const night = (nrem: number) => {
+      const r = host(5);
+      const s = new Sleep({ rng: seededRng(1), pressure: 0.9 });
+      s.configure({ nrem });
+      s.lieDownWith(r);
+      const draws = r.n;
+      let nremMin = 0;
+      let ended = false;
+      for (let k = 0; k < 20000 && !ended; k++) {
+        if (s.stage === "nrem") nremMin += 0.1;
+        s.pressure = s.pressure - 0.0005;
+        ended = s.stepWith(r, 0.1, 0);
+      }
+      return { draws, total: r.n, nremMin, ended, stageT: s.stageT, stage: s.stage };
+    };
+    const a = night(6);
+    expect(a.draws).toBe(3); // ex-gaussian: two for the normal, one for the tail
+    expect(a.ended).toBe(true);
+    expect(a.stage).toBe("awake");
+    // the same host seed gives the same night; a longer configured nrem sleeps longer in nrem
+    expect(night(6)).toEqual(a);
+    expect(night(18).nremMin).toBeGreaterThan(a.nremMin * 1.5);
+    // a clock of 1 keeps sleepiness at 0.5 at zero pressure: a brief wake never ends the sleep
+    const s = new Sleep({ rng: seededRng(2), pressure: 0, wake: 1, nrem: 0.1, rem: 0.1 });
+    const r = host(8);
+    s.lieDownWith(r);
+    let ended = false;
+    for (let k = 0; k < 400; k++) ended ||= s.stepWith(r, 1, 1);
+    expect(ended).toBe(false);
+    expect(s.stageT).toBeGreaterThanOrEqual(0);
+  });
+
   it("memory retrieval ranks a relevant important memory first", () => {
     const m = new MemoryStream();
     m.add("saw a squirrel", 1, 0);

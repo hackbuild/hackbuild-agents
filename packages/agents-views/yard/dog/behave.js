@@ -196,19 +196,21 @@ function sleepRun(B, dt) {
     B.sub = 'goto'; B.stage = 'goto'; B.subT = 0;
   }
   if (B.sub === 'goto') { motor.mode = 'goto'; motor.target.copy(B.spot); motor.speed = 1.1; motor.stopDist = 0.25; lookForward(0.2); if (motor.done) { B.sub = 'circle'; B.subT = 0; B.turns = RNG() < 0.4 ? (RNG() < 0.19 ? 2 : 1) : 0; } return; }
-  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; B.stage = 'onset'; B.stageT = 0; B.stageDur = ORG.exg(1.5, 0.4, 1.5) * (now - B.negT < 120 ? 0.5 : 1); } return; }
-  motor.mode = 'stop'; P.down = 1; B.stageT += gm;
+  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
+  motor.mode = 'stop'; P.down = 1;
   const neg = now - B.negT < 180; // after a bad experience: faster onset, more REM (Kis 2017)
-  if (B.stage === 'onset') { lookSalientSoft(); if (B.stageT > B.stageDur) { B.stage = 'nrem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6) * (neg ? 0.7 : 1); } }
-  else if (B.stage === 'nrem') { dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; dog.head.tRoll = 0.15; O.rem = 0; if (B.stageT > B.stageDur) { B.stage = 'rem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.rem') * 0.7, 0.3, TV('S.rem') * 0.4) * (neg ? 1.6 : 1); } }
-  else if (B.stage === 'rem') {
-    dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; O.rem = ss(0, 0.3, B.stageT) * 0.8;
+  // each stage poses the dog with the time it will have reached, then the library's machine steps
+  const s0 = SLEEP.stage, st = SLEEP.stageT + gm;
+  if (s0 === 'onset' || s0 === 'wake') lookSalientSoft();
+  else if (s0 === 'nrem') { dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; dog.head.tRoll = 0.15; O.rem = 0; }
+  else if (s0 === 'rem') {
+    dog.head.tYaw = 0.5; dog.head.tPitch = 0.62; O.rem = ss(0, 0.3, st) * 0.8;
     if (RNG() < dt * 0.2) { if (RNG() < 0.5) whine(dog.root.position); B.say(pick(['wf', 'mm', 'zzz', '...wuf']), 1.4); }
-    if (B.stageT > B.stageDur) { O.rem = 0; B.stageT = 0; if (RNG() < TV('S.wake')) { B.stage = 'wake'; B.stageDur = ORG.exg(0.6, 0.2, 0.6); } else { B.stage = 'nrem'; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6); } }
-  } else if (B.stage === 'wake') {
-    lookSalientSoft();
-    if (B.stageT > B.stageDur) { const sleepy = 0.8 * B.Sp + 0.5 * (B.circ ?? 0.3); if (sleepy < 0.45) { B.wake('slept enough'); return; } B.stage = 'nrem'; B.stageT = 0; B.stageDur = ORG.exg(TV('S.nrem'), 0.8, TV('S.nrem') * 0.6); }
   }
+  sleepShape(); SLEEP.pressure = B.Sp;
+  if (SLEEP.stepWith(RNG, gm, B.circ ?? 0.3, neg)) { B.wake('slept enough'); return; }
+  if (s0 === 'rem' && SLEEP.stage !== 'rem') O.rem = 0;
+  B.stage = SLEEP.stage;
   if (RNG() < dt * 0.1 && B.stage === 'nrem') B.say(pick(LINES.sleep), 2.5);
   B.hypT = (B.hypT || 0) + dt; if (B.hypT > 0.5) { B.hypT = 0; B.hyp.push(B.stage); if (B.hyp.length > 160) B.hyp.shift(); }
 }

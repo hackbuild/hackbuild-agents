@@ -9,6 +9,11 @@ const DRIVES = new HDRIVE.Drives({ hunger: 1, fatigue: 1, play: 0.8, social: 0.9
 const fullDrives = (h) => { const o = {}; for (const k of DRIVE_KEYS) o[k] = h[k] || 0; return o; };
 const driveShape = () => DRIVES.setShape(TV('Br.driveN'), TV('Br.driveM'), TV('Br.gain'));
 ENV.dispose(() => DRIVES.free());
+// the stage machine of one sleep (onset, nrem, rem, brief wake) from the library, stepped on the yard's
+// own random stream so every draw keeps its place; its seed draw is a constant, never the sim stream
+const SLEEP = new HDRIVE.Sleep({ rng: () => 0.5 });
+const sleepShape = () => SLEEP.configure({ nrem: TV('S.nrem'), rem: TV('S.rem'), wake: TV('S.wake') });
+ENV.dispose(() => SLEEP.free());
 Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
   driveD(h) { driveShape(); return DRIVES.distance(fullDrives(h)); },

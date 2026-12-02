@@ -280,6 +280,33 @@ impl CueLearner {
     }
 }
 
+/// A JS function that returns a uniform number in [0, 1): the host's own stream.
+#[wasm_bindgen]
+extern "C" {
+    pub type Draw;
+    #[wasm_bindgen(method, js_name = call)]
+    fn call_with(this: &Draw, ctx: &JsValue) -> f64;
+}
+
+struct JsDraw<'a>(&'a Draw);
+impl agent_rng::Rng for JsDraw<'_> {
+    fn next_f64(&mut self) -> f64 {
+        self.0.call_with(&JsValue::UNDEFINED)
+    }
+}
+
+fn sleep_config(opts: &[f64]) -> SleepConfig {
+    let d = SleepConfig::default();
+    SleepConfig {
+        up: o(opts, 0, d.up),
+        down: o(opts, 1, d.down),
+        nrem: o(opts, 2, d.nrem),
+        rem: o(opts, 3, d.rem),
+        wake: o(opts, 4, d.wake),
+        enough: o(opts, 5, d.enough),
+    }
+}
+
 #[wasm_bindgen]
 pub struct Sleep(Sl);
 
@@ -288,19 +315,23 @@ impl Sleep {
     /// `opts`: up, down, nrem, rem, wake chance, enough.
     #[wasm_bindgen(constructor)]
     pub fn new(opts: &[f64], pressure: f64, seed: u32) -> Sleep {
-        let d = SleepConfig::default();
-        Sleep(Sl::new(
-            SleepConfig {
-                up: o(opts, 0, d.up),
-                down: o(opts, 1, d.down),
-                nrem: o(opts, 2, d.nrem),
-                rem: o(opts, 3, d.rem),
-                wake: o(opts, 4, d.wake),
-                enough: o(opts, 5, d.enough),
-            },
-            pressure,
-            seed,
-        ))
+        Sleep(Sl::new(sleep_config(opts), pressure, seed))
+    }
+    /// Replaces the config (same order as the constructor); NaN keeps the default.
+    pub fn configure(&mut self, opts: &[f64]) {
+        self.0.cfg = sleep_config(opts);
+    }
+    #[wasm_bindgen(getter, js_name = stageT)]
+    pub fn stage_t(&self) -> f64 {
+        self.0.stage_t()
+    }
+    #[wasm_bindgen(js_name = lieDownWith)]
+    pub fn lie_down_with(&mut self, negative: bool, draw: &Draw) {
+        self.0.lie_down_with(negative, &mut JsDraw(draw));
+    }
+    #[wasm_bindgen(js_name = stepWith)]
+    pub fn step_with(&mut self, game_minutes: f64, clock: f64, negative: bool, draw: &Draw) -> bool {
+        self.0.step_with(game_minutes, clock, negative, &mut JsDraw(draw))
     }
     #[wasm_bindgen(getter)]
     pub fn pressure(&self) -> f64 {
