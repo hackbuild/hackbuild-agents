@@ -149,7 +149,8 @@ export class CueLearner<A extends string> {
   toJSON(): LearnerState<A> {
     const t = this.inner.table();
     const n = this.actions.length;
-    const cues: LearnerState<A>["cues"] = {};
+    // no prototype: a cue named __proto__ or constructor is an ordinary key
+    const cues = Object.create(null) as LearnerState<A>["cues"];
     this.inner.cues().forEach((name, c) => {
       const o = c * (2 * n + 1);
       const wv = {} as Record<A, number>;

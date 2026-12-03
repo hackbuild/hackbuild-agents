@@ -47,7 +47,8 @@ Object.assign(brain, {
     this.a += ((0.25 + d.play * 0.3 + d.prey * 0.4 - (this.cur === 'sleep' ? 0.25 : 0)) - this.a) * dt * 0.15;
     dog.earPerk += ((this.a - 0.4) * 1.2 - dog.earPerk) * dt * 1.5;
     dog.hop = Math.max(0, dog.hop - dt * 0.12); this.startle = Math.max(0, this.startle - dt);
-    if (ON('L.learn')) { const k = Math.exp(-TV('Ln.inhib') * dt / 60); for (const c in this.N) for (const a in this.N[c]) this.N[c][a] *= k; }
+    // inhibition decays per minute, faster than excitation
+    if (ON('L.learn') && LEARN) { learnShape(); LEARN.decay(dt); this.syncLearn(); }
     // bond: mutual gaze, praise and touch raise it (MacLean and Hare 2015), it decays very slowly
     if (ON('L.social')) {
       const youH = humHead(tmpV[6]); const hf = headForward(tmpV[7]); const toY = youH.clone().sub(headWorld(dog.eyeL, V3())).normalize();

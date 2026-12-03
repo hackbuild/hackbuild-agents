@@ -416,6 +416,24 @@ new CueLearner<A>(o): CueLearner<A>;
 
 #### Methods
 
+##### configure()
+
+```ts
+configure(o): void;
+```
+
+Replaces the settings; cues, weights and the trace stay. Settings left out go back to their defaults.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `o` | [`LearnerConfig`](#learnerconfig) |
+
+###### Returns
+
+`void`
+
 ##### decay()
 
 ```ts
@@ -427,6 +445,25 @@ decay(dt): void;
 | Parameter | Type |
 | ------ | ------ |
 | `dt` | `number` |
+
+###### Returns
+
+`void`
+
+##### ensureWith()
+
+```ts
+ensureWith(rng, cue): void;
+```
+
+Adds a cue when new, drawing its starting weights from `rng`, a stream the host shares with its other systems.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `cue` | `string` |
 
 ###### Returns
 
@@ -544,6 +581,37 @@ respond(
 
 [`CueResponse`](#cueresponse)\<`A`\>
 
+##### respondWith()
+
+```ts
+respondWith(
+   rng, 
+   cue, 
+   now, 
+   o?
+): CueResponse<A>;
+```
+
+`respond` drawing from `rng`, in the order a new cue's weights, the refusal, one draw per action,
+the offer coin and the offer, then the latency. If `rng` throws, the learner is left as it was.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `cue` | `string` |
+| `now` | `number` |
+| `o?` | \{ `distraction?`: `number`; `offerable?`: `A`[]; `trainability?`: `number`; `watched?`: `boolean`; \} |
+| `o.distraction?` | `number` |
+| `o.offerable?` | `A`[] |
+| `o.trainability?` | `number` |
+| `o.watched?` | `boolean` |
+
+###### Returns
+
+[`CueResponse`](#cueresponse)\<`A`\>
+
 ##### reward()
 
 ```ts
@@ -551,14 +619,7 @@ reward(
    r, 
    now, 
    trainability?
-): 
-  | {
-  action: A;
-  credit: number;
-  cue: string | null;
-  value: number;
-}
-  | null;
+): LearnerCredit<A> | null;
 ```
 
 ###### Parameters
@@ -571,13 +632,26 @@ reward(
 
 ###### Returns
 
-  \| \{
-  `action`: `A`;
-  `credit`: `number`;
-  `cue`: `string` \| `null`;
-  `value`: `number`;
-\}
-  \| `null`
+[`LearnerCredit`](#learnercredit)\<`A`\> \| `null`
+
+##### sampleOfferWith()
+
+```ts
+sampleOfferWith(rng, offerable?): A | null;
+```
+
+An act sampled from the offer history among `offerable` (default all), drawing from `rng`; null when none is allowed.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `offerable?` | readonly `A`[] |
+
+###### Returns
+
+`A` \| `null`
 
 ##### setOffer()
 
@@ -601,6 +675,8 @@ setOffer(action, v): void;
 ```ts
 toJSON(): LearnerState<A>;
 ```
+
+Every cue's weights, inhibition and associability and every offer, read in one call.
 
 ###### Returns
 
@@ -1641,6 +1717,29 @@ The result of one `Chooser.update`: the current act, any pending switch, the rea
 
 ***
 
+### LearnerCredit
+
+What a reward credited: the cue (null for an offered trick), the act, its value after and before, the eligibility weight and the act's age in seconds.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-a-1"></a> `A` *extends* `string` |
+
+#### Properties
+
+| Property | Type |
+| ------ | ------ |
+| <a id="property-action"></a> `action` | `A` |
+| <a id="property-age"></a> `age` | `number` |
+| <a id="property-before"></a> `before` | `number` |
+| <a id="property-credit"></a> `credit` | `number` |
+| <a id="property-cue"></a> `cue` | `string` \| `null` |
+| <a id="property-value"></a> `value` | `number` |
+
+***
+
 ### LearnerOptions
 
 Options of a `CueLearner`: the injected rng, the action names, learning rates and the non compliance settings.
@@ -1649,7 +1748,7 @@ Options of a `CueLearner`: the injected rng, the action names, learning rates an
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-a-1"></a> `A` *extends* `string` |
+| <a id="type-parameter-a-2"></a> `A` *extends* `string` |
 
 #### Properties
 
@@ -1663,6 +1762,7 @@ Options of a `CueLearner`: the injected rng, the action names, learning rates an
 | <a id="property-inhibitiondecay"></a> `inhibitionDecay?` | `number` | inhibition decay per minute (default 0.06) |
 | <a id="property-noise-1"></a> `noise?` | `boolean` | false removes non compliance and latency (the canned path) |
 | <a id="property-offerrate"></a> `offerRate?` | `number` | how fast rewarded acts get offered unasked (default 0.5) |
+| <a id="property-refusals"></a> `refusals?` | `boolean` | false: never ignores a cue, the latency stays (default true) |
 | <a id="property-rng-1"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
 | <a id="property-theta"></a> `theta?` | `number` | associability rate: how fast attention to a cue follows its surprise (default 0.3) |
 | <a id="property-traceseconds"></a> `traceSeconds?` | `number` | eligibility trace time constant: how long after a cue a reward still credits it, seconds (default 1.2) |
@@ -1677,7 +1777,7 @@ The versioned learner state that `CueLearner.toJSON` writes and `CueLearner.load
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-a-2"></a> `A` *extends* `string` |
+| <a id="type-parameter-a-3"></a> `A` *extends* `string` |
 
 #### Properties
 
@@ -1794,7 +1894,17 @@ What a `CueLearner` did on a cue: ignored it, did nothing it knows, or did an ac
 
 | Type Parameter |
 | ------ |
-| <a id="type-parameter-a-3"></a> `A` *extends* `string` |
+| <a id="type-parameter-a-4"></a> `A` *extends* `string` |
+
+***
+
+### LearnerConfig
+
+```ts
+type LearnerConfig = Omit<LearnerOptions<string>, "rng" | "actions">;
+```
+
+The settings `CueLearner.configure` replaces: the options without the stream and the action list.
 
 ***
 

@@ -519,11 +519,10 @@ mod tests {
         // one refusal draw: low distraction and a pass leave 4 Gumbel draws and the latency
         let n0 = h.1;
         let (r, lat) = l.respond_with("sit", 0.0, -5.0, 0.0, true, &[true; 4], &mut h);
-        assert!(lat >= 0.02);
         let used = h.1 - n0;
         match r {
-            Response::Ignored => assert_eq!(used, 1),
-            Response::Act { .. } => assert_eq!(used, 1 + 4 + 3),
+            Response::Ignored => assert!(used == 1 && lat == 0.0),
+            Response::Act { .. } => assert!(used == 1 + 4 + 3 && lat >= 0.02),
             // nothing cleared the bar: a coin, maybe an offer, then the latency
             Response::None => assert!(used == 1 + 4 + 1 + 3 || used == 1 + 4 + 1 + 1 + 3, "{used}"),
         }
@@ -556,5 +555,36 @@ mod tests {
         assert_eq!(k.before.to_bits(), v0.to_bits());
         assert!((k.age - 0.3).abs() < 1e-12);
         assert!(k.value > k.before);
+    }
+
+    struct Script(Vec<f64>, usize);
+    impl Rng for Script {
+        fn next_f64(&mut self) -> f64 {
+            self.1 += 1;
+            self.0[self.1 - 1]
+        }
+    }
+
+    #[test]
+    fn with_nothing_known_the_offer_coin_comes_before_the_offer() {
+        // refusal passes, four Gumbel draws far below the bar, the coin, the offer, then the latency
+        let mut l = CueLearner::new(4, LearnConfig::default(), 1);
+        l.ensure("sit");
+        let low = 1e-6;
+        let mut s = Script(vec![0.99, low, low, low, low, 0.1, 0.999, 0.3, 0.6, 0.2], 0);
+        let (r, _) = l.respond_with("sit", 0.0, 0.0, 0.0, true, &[true; 4], &mut s);
+        assert_eq!(s.1, 10);
+        // the coin (0.1) passes and the offer (0.999) takes the last allowed action
+        assert_eq!(
+            r,
+            Response::Act {
+                action: 3,
+                offered: true
+            }
+        );
+        // the coin failing (0.9): no offer draw, nothing done
+        let mut f = Script(vec![0.99, low, low, low, low, 0.9, 0.3, 0.6, 0.2], 0);
+        let (r2, _) = l.respond_with("sit", 1.0, 0.0, 0.0, true, &[true; 4], &mut f);
+        assert_eq!((r2, f.1), (Response::None, 9));
     }
 }

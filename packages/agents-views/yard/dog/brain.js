@@ -21,7 +21,7 @@ const brain = {
   cur: 'idle', t: 0, sub: '', subT: 0, v: 0.25, a: 0.35,
   d: { hunger: 0.35, fatigue: 0.15, play: 0.5, social: 0.4, curiosity: 0.5, prey: 0 },
   util: {}, goal: null, goalT: 0, cmd: null, trial: null, sayT: 0, line: '...',
-  W: {}, N: {}, al: {}, offer: {}, trace: [], mem: [], imp: 0, visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
+  W: {}, N: {}, al: {}, offer: {}, mem: [], imp: 0, visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
   bond: 0.5, Sp: 0.25, stage: 'awake', hyp: [], pending: null, dwell: 0, done: false, begRel: { n: 2, ok: 1 }, prevD: {}, negT: -99,
   speedMul() { return (this.cur === 'sleep' ? 0.6 : 1) * (1 - this.d.fatigue * 0.35) * (this.v < -0.3 ? 0.85 : 1) * (ON('L.organic') ? 1 + 0.08 * PT('activity') : 1); },
   init() {
@@ -30,6 +30,7 @@ const brain = {
     else if (saved && !saved.W) this.W = saved; else this.seed();
     for (const c in this.W) this.ensure(c);
     for (const a of ACTIONS) this.offer[a] ??= 0.15;
+    this.loadLearner();
     renderCueButtons(); renderHeat();
   },
   persist() { store.set('W', { W: this.W, N: this.N, al: this.al, offer: this.offer, bond: this.bond }); },
@@ -39,6 +40,7 @@ const brain = {
     const prior = { sit: 0.5, come: 0.55, down: 0.3, fetch: 0.35, bed: 0.15, speak: 0.12, spin: 0.08, stay: 0.2, paw: 0.08 };
     for (const a of ACTIONS) { this.W[a] = Object.fromEntries(ACTIONS.map(b => [b, b === a ? prior[a] : 0.02 + RNG() * 0.03])); this.ensure(a); }
     for (const a of ACTIONS) this.offer[a] = a === 'sit' ? 1 : a === 'down' ? 0.5 : 0.15;
+    this.loadLearner();
   },
   V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (this.N[c] ? this.N[c][a] : 0); },
   say(s, dur = 2.5) { if (!s) return; this.line = s; this.sayT = dur; },

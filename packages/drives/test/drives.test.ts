@@ -483,7 +483,17 @@ describe("learner, sleep and memory", () => {
     expect(c?.action).toBe("paw");
     expect(c?.age).toBeCloseTo(0.3, 12);
     expect((c?.value as number) > (c?.before as number)).toBe(true);
-    // a throwing stream leaves the learner as it was
+    // the table layout: a second cue's row, inhibition and associability read back where they were set
+    l.load({ ver: 1, cues: { two: { w: { sit: 0.11, down: 0.22, paw: 0.33 }, n: { sit: 0.01, down: 0.02, paw: 0.03 }, associability: 0.44 } }, offer: { sit: 1.1, down: 1.2, paw: 1.3 } });
+    const tj = l.toJSON();
+    expect(tj.cues.two).toEqual({ w: { sit: 0.11, down: 0.22, paw: 0.33 }, n: { sit: 0.01, down: 0.02, paw: 0.03 }, associability: 0.44 });
+    expect(tj.offer).toEqual({ sit: 1.1, down: 1.2, paw: 1.3 });
+    expect(Object.keys(tj.cues)).toEqual(["sit", "two"]);
+    // a cue named like an object property is an ordinary cue
+    l.ensureWith(h, "__proto__");
+    expect(Object.keys(l.toJSON().cues)).toContain("__proto__");
+    // a throwing stream leaves the learner as it was, its trace included: nothing new to credit
+    l.reward(1, 2.5);
     const before = JSON.stringify(l.toJSON());
     expect(() =>
       l.respondWith(() => {
@@ -491,6 +501,7 @@ describe("learner, sleep and memory", () => {
       }, "new word", 2),
     ).toThrow("no draw");
     expect(JSON.stringify(l.toJSON())).toBe(before);
+    expect(l.reward(1, 2.6)).toBeNull();
   });
 
   it("a host stream that throws leaves the chooser as it was and usable", () => {

@@ -4,6 +4,36 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### drives 0.1.8, agents-views 0.2.14, 2026-12-03
+
+- drives: CueLearner takes a host's own random stream. ensureWith(rng,
+  cue), respondWith(rng, ...) and sampleOfferWith(rng, ...) draw from
+  the stream given, in the order a new cue's weights, the refusal, one
+  draw per action, the offer coin and the offer, then the latency; a
+  throw from it leaves the learner as it was. `refusals: false` keeps
+  the latency and never ignores a cue (before, only `noise: false`
+  stopped refusals, and it also stopped the latency). configure()
+  replaces the settings live; a reward's credit carries the value
+  before and the act's age; toJSON reads the whole table in one call
+  and a cue named like an object property (constructor, __proto__) is
+  an ordinary cue.
+- yard, aligned first (a behaviour change, its goldens recorded again):
+  the refusal test lost a leftover draw, refusals need both L.organic
+  and L.noise, an ignored cue enters the trace as a trial for massed
+  practice, a trial enters the trace when the cue is answered rather
+  than after its latency, a finished trial is marked by its act,
+  offers are used as stored (an offer of 0 no longer counts as 0.1),
+  V is W minus N whatever L.learn says, offers come from the history
+  with L.learn off too, and the canned reward skips an ignored cue
+  (it wrote a NaN entry and shrank the row). The yard's own human cues
+  the dog in ordinary runs, so runs with no scripted cue moved too.
+- yard: cue learning is then the library's CueLearner on the yard's
+  stream, matching the aligned yard to the bit; brain.W, N, al and
+  offer are read only copies with no prototype. Forgetting every word
+  now clears the trace as well (a reward after forgetting used to
+  credit a forgotten word and could throw). Step 4 of moving the yard
+  onto the libraries.
+
 ### drives 0.1.7, agents-views 0.2.13, 2026-12-03
 
 - drives: Chooser takes a host's own random stream. updateWith(rng, ...)

@@ -113,7 +113,7 @@ Object.assign(brain, {
   },
   obey(dt, youP, youHead) {
     const c = this.cmd, P = dog.postureT; if (!c) { this.done = true; return; } c.t += dt;
-    const finish = (hold = 6) => { if (this.trial && !this.trial.done) { this.trial.done = now; const e = this.trace.find(x => x.action === c.action && !x.done); if (e) e.done = now; this.say(pick(LINES.obey), 1.8); } if (c.t > hold) { this.cmd = null; this.done = true; } };
+    const finish = (hold = 6) => { if (this.trial && !this.trial.done) { this.trial.done = now; this.trialDone(c.action); this.say(pick(LINES.obey), 1.8); } if (c.t > hold) { this.cmd = null; this.done = true; } };
     const sitDone = () => NG.active ? (NG.guidance === 'Sit' && this.t > 1.4) : dog.posture.sit > 0.85, downDone = () => NG.active ? (NG.guidance === 'Lie' && this.t > 1.8) : dog.posture.down > 0.85;
     switch (c.action) {
       case 'sit': motor.mode = 'stop'; P.sit = 1; lookAt(youHead); if (sitDone()) finish(7); break;

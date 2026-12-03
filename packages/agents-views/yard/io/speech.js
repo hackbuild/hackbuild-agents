@@ -1,5 +1,7 @@
 // ---------- speech ----------
 const ACTIONS = ['sit', 'down', 'come', 'stay', 'spin', 'speak', 'paw', 'fetch', 'bed'];
+// the acts the dog offers on its own: not fetch, bed or come
+const LEARN_OFFER = ACTIONS.filter(a => a !== 'fetch' && a !== 'bed' && a !== 'come');
 const SYN = { 'lie': 'down', 'lay': 'down', 'here': 'come', 'come here': 'come', 'roll': 'spin', 'turn': 'spin', 'bark': 'speak', 'shake': 'paw', 'go to bed': 'bed', 'bedtime': 'bed', 'get it': 'fetch', 'ball': 'fetch' };
 function handleSpeech(text) {
   const s = text.toLowerCase().replace(/[^a-z ]/g, ' ').trim(); if (!s) return;

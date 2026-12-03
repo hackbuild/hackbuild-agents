@@ -904,14 +904,18 @@ class CueLearner<A extends string> {
   constructor(o: LearnerOptions<A>);
   readonly actions: readonly A[];
   readonly inner: CueLearner;
+  configure(o: LearnerConfig): void;
   decay(dt: number): void;
+  ensureWith(rng: Rng, cue: string): void;
   free(): void;
   load(s: LearnerState<A>): void;
   markDone(action: A, now: number): void;
   offerTrick(action: A, now: number): void;
   prior(cue: string, action: A, wgt: number): void;
   respond(cue: string, now: number, o?: { distraction?: number; offerable?: A[]; trainability?: number; watched?: boolean }): CueResponse<A>;
-  reward(r: number, now: number, trainability?: number): { action: A; credit: number; cue: string | null; value: number } | null;
+  respondWith(rng: Rng, cue: string, now: number, o?: { distraction?: number; offerable?: A[]; trainability?: number; watched?: boolean }): CueResponse<A>;
+  reward(r: number, now: number, trainability?: number): LearnerCredit<A> | null;
+  sampleOfferWith(rng: Rng, offerable?: readonly A[]): A | null;
   setOffer(action: A, v: number): void;
   toJSON(): LearnerState<A>;
   value(cue: string, action: A): number;
@@ -1012,6 +1016,25 @@ class LayerGate<L extends string> {
 Blocking layers (seated, crouched, holding).
 
 ```ts
+type LearnerConfig = Omit<LearnerOptions<string>, "rng" | "actions">
+```
+
+The settings `CueLearner.configure` replaces: the options without the stream and the action list.
+
+```ts
+interface LearnerCredit<A extends string> {
+  action: A;
+  age: number;
+  before: number;
+  credit: number;
+  cue: string | null;
+  value: number;
+}
+```
+
+What a reward credited: the cue (null for an offered trick), the act, its value after and before, the eligibility weight and the act's age in seconds.
+
+```ts
 interface LearnerOptions<A extends string> {
   actions: readonly A[];
   alpha?: number;
@@ -1021,6 +1044,7 @@ interface LearnerOptions<A extends string> {
   inhibitionDecay?: number;
   noise?: boolean;
   offerRate?: number;
+  refusals?: boolean;
   rng: Rng;
   theta?: number;
   traceSeconds?: number;
