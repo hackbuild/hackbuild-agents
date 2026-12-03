@@ -11,26 +11,29 @@ Object.assign(brain, {
     const distract = this.d.prey * 1.5 + (this.cur === 'chase' ? 1 : 0) + (this.attn > now ? -0.4 : 0) - tr * 0.12;
     // everyday non compliance is high (Browne: 44 percent of sit and down ignored); more when he is not watching
     const watched = HUM.lookingAtDog || (HUM.task && HUM.task.name === 'train');
-    if (ON('L.organic') && RNG() < clamp(TV('Br.ignore') - 0.08 * tr + 0.4 * distract + (watched ? 0 : 0.15), 0.03, 0.85) && this.V(word, pick(ACTIONS)) < 2) {
+    // an ignored cue still counts as a trial for massed practice; noise off is the canned path, with no refusals
+    if (ON('L.organic') && ON('L.noise') && RNG() < clamp(TV('Br.ignore') - 0.08 * tr + 0.4 * distract + (watched ? 0 : 0.15), 0.03, 0.85)) {
+      this.trace.unshift({ cue: word, action: 'ignored', t: now, done: now, credited: true }); if (this.trace.length > 8) this.trace.pop();
       this.trial = { cue: word, action: 'ignored', t0: now, done: now, rewarded: false, ev: cueEv }; dog.earPerk = Math.max(dog.earPerk, 0.5); this.say(pick(['...', 'hm?', '']), 1); renderHeat(word, null); return;
     }
     let best = 'none', bs = 0.75 + distract;
     for (const a of ACTIONS) { const g = -Math.log(-Math.log(RNG() + 1e-9) + 1e-9) * 0.55; const s = this.V(word, a) * 4 * (1 + 0.1 * tr) + g; if (s > bs) { bs = s; best = a; } }
     // nothing strong: offer something it has been rewarded for before (free operant history), or a random guess
-    if (best === 'none' && RNG() < 0.5 && distract < 0.8) { best = ON('L.learn') ? this.sampleOffer() : pick(['sit', 'down', 'spin', 'speak', 'paw', 'come']); this.say('this?', 2); }
+    if (best === 'none' && RNG() < 0.5 && distract < 0.8) { best = this.sampleOffer(); this.say('this?', 2); }
     this.trial = { cue: word, action: best, t0: now, done: null, rewarded: false, ev: cueEv };
     dog.postureT.sit = dog.postureT.down = dog.postureT.bow = dog.postureT.reach = 0; dog.pawLift = 0; motor.mode = 'stop';
     const lat = ON('L.noise') ? ORG.exg(TV('Br.cueMu') * (1 - 0.15 * tr), 0.08, TV('Br.cueTau') * (1 - 0.2 * tr)) : 0;
+    // the trial enters the trace when the cue is answered, before its latency
+    this.trace.unshift({ cue: word, action: best, t: now, done: null }); if (this.trace.length > 8) this.trace.pop();
     const go = () => {
       this.kindNext = 'cue'; this.causeNext = cueEv;
       if (best === 'none') { this.set('confused', 'did not understand "' + word + '"'); this.cmd = { action: 'none', t: 0 }; }
       else { this.cmd = { action: best, t: 0, cue: word }; this.set('obey', '"' + word + '" means ' + best + ' (V=' + this.V(word, best).toFixed(2) + ', latency ' + Math.round(lat * 1000) + ' ms)'); }
-      this.trace.unshift({ cue: word, action: best, t: now, done: null }); if (this.trace.length > 8) this.trace.pop();
     };
     this.pending = null; if (lat > 0.05) { this.pending = { fn: go, at: now + lat, look: V3(YOU.x, 1.5, YOU.z), b: best === 'none' ? 'confused' : 'obey' }; dog.earPerk = 1; } else go();
     renderHeat(word, best);
   },
-  sampleOffer() { const e = ACTIONS.filter(a => a !== 'fetch' && a !== 'bed' && a !== 'come').map(a => [a, Math.exp((this.offer[a] || 0.1) * 2)]); let tot = e.reduce((s, x) => s + x[1], 0), r = RNG() * tot; for (const [a, w] of e) if ((r -= w) <= 0) return a; return 'sit'; },
+  sampleOffer() { const e = ACTIONS.filter(a => a !== 'fetch' && a !== 'bed' && a !== 'come').map(a => [a, Math.exp(this.offer[a] * 2)]); let tot = e.reduce((s, x) => s + x[1], 0), r = RNG() * tot; for (const [a, w] of e) if ((r -= w) <= 0) return a; return 'sit'; },
   // a trick the dog does on its own (free operant): reward can later attach it to whatever cue the human says
   offerTrick(a) { this.offered = { a, t: now }; this.trace.unshift({ cue: null, action: a, t: now, done: now }); if (this.trace.length > 8) this.trace.pop(); },
   reward(r, src) {
@@ -41,7 +44,7 @@ Object.assign(brain, {
     if (ON('L.learn')) this.learnTrace(r, src);
     else {
       const tr = this.trial;
-      if (tr && !tr.rewarded && tr.action !== 'none' && now - (tr.done || now) < 4.5 && now - tr.t0 < 25) {
+      if (tr && !tr.rewarded && tr.action !== 'none' && tr.action !== 'ignored' && now - (tr.done || now) < 4.5 && now - tr.t0 < 25) {
         const row = this.W[tr.cue], alpha = 0.35 * Math.abs(r);
         if (r > 0) { row[tr.action] += alpha * (1 - row[tr.action]); for (const a of ACTIONS) if (a !== tr.action) row[a] -= alpha * 0.25 * row[a]; }
         else row[tr.action] += alpha * (0 - row[tr.action]);
@@ -73,7 +76,7 @@ Object.assign(brain, {
         tap.after = this.V(e.cue, e.action); this.lastLearn = tap;
         renderHeat(e.cue, e.action);
       }
-      this.offer[e.action] = clamp((this.offer[e.action] || 0.1) + (r > 0 ? 0.25 : -0.15) * w * TV('Ln.offer'), 0, 3);
+      this.offer[e.action] = clamp(this.offer[e.action] + (r > 0 ? 0.25 : -0.15) * w * TV('Ln.offer'), 0, 3);
       e.credited = true; any = true;
       if (this.trial && this.trial.cue === e.cue && this.trial.action === e.action) this.trial.rewarded = true;
       break; // the most recent eligible pair takes the credit

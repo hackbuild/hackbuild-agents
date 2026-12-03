@@ -29,6 +29,7 @@ const brain = {
     if (saved && saved.W) { this.W = saved.W; this.N = saved.N || {}; this.al = saved.al || {}; this.offer = saved.offer || {}; this.bond = saved.bond ?? 0.5; }
     else if (saved && !saved.W) this.W = saved; else this.seed();
     for (const c in this.W) this.ensure(c);
+    for (const a of ACTIONS) this.offer[a] ??= 0.15;
     renderCueButtons(); renderHeat();
   },
   persist() { store.set('W', { W: this.W, N: this.N, al: this.al, offer: this.offer, bond: this.bond }); },
@@ -39,7 +40,7 @@ const brain = {
     for (const a of ACTIONS) { this.W[a] = Object.fromEntries(ACTIONS.map(b => [b, b === a ? prior[a] : 0.02 + RNG() * 0.03])); this.ensure(a); }
     for (const a of ACTIONS) this.offer[a] = a === 'sit' ? 1 : a === 'down' ? 0.5 : 0.15;
   },
-  V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (ON('L.learn') && this.N[c] ? this.N[c][a] : 0); },
+  V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (this.N[c] ? this.N[c][a] : 0); },
   say(s, dur = 2.5) { if (!s) return; this.line = s; this.sayT = dur; },
   remember(txt, imp) { this.mem.unshift({ t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }); if (this.mem.length > 60) this.mem.pop(); this.imp += imp; },
   set(b, why = '') {
