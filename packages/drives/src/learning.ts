@@ -34,7 +34,25 @@ export interface LearnerOptions<A extends string> {
   cueTau?: number;
   /** false removes non compliance and latency (the canned path) */
   noise?: boolean;
+  /** false: never ignores a cue, the latency stays (default true) */
+  refusals?: boolean;
 }
+
+/** The settings `CueLearner.configure` replaces: the options without the stream and the action list. */
+export type LearnerConfig = Omit<LearnerOptions<string>, "rng" | "actions">;
+
+/** What a reward credited: the cue (null for an offered trick), the act, its value after and before, the eligibility weight and the act's age in seconds. */
+export interface LearnerCredit<A extends string> {
+  cue: string | null;
+  action: A;
+  value: number;
+  credit: number;
+  before: number;
+  age: number;
+}
+
+const cfgArray = (o: LearnerConfig) =>
+  Float64Array.from([o.alpha, o.theta, o.traceSeconds, o.inhibitionDecay, o.offerRate, o.ignore, o.cueMu, o.cueTau, o.noise, o.refusals].map(opt));
 
 /** The versioned learner state that `CueLearner.toJSON` writes and `CueLearner.load` reads. */
 export interface LearnerState<A extends string> {
@@ -54,7 +72,7 @@ export class CueLearner<A extends string> {
     this.index = new Map(o.actions.map((a, i) => [a, i]));
     this.inner = new w.CueLearner(
       o.actions.length,
-      Float64Array.from([o.alpha, o.theta, o.traceSeconds, o.inhibitionDecay, o.offerRate, o.ignore, o.cueMu, o.cueTau, o.noise].map(opt)),
+      cfgArray(o),
       seedFrom(o.rng),
     );
   }
@@ -63,11 +81,36 @@ export class CueLearner<A extends string> {
     if (i === undefined) throw new Error(`${PKG}: no action named ${String(a)}`);
     return i;
   }
+  /** Replaces the settings; cues, weights and the trace stay. Settings left out go back to their defaults. */
+  configure(o: LearnerConfig): void {
+    this.inner.configure(cfgArray(o));
+  }
+  private flags(list: readonly A[] | undefined): Uint8Array {
+    const f = new Uint8Array(this.actions.length);
+    if (list) for (const a of list) f[this.need(a)] = 1;
+    else f.fill(1);
+    return f;
+  }
   respond(cue: string, now: number, o: { distraction?: number; trainability?: number; watched?: boolean; offerable?: A[] } = {}): CueResponse<A> {
-    const off = new Uint8Array(this.actions.length);
-    if (o.offerable) for (const a of o.offerable) off[this.need(a)] = 1;
-    else off.fill(1);
-    const r = this.inner.respond(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, off);
+    return this.decode(this.inner.respond(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, this.flags(o.offerable)));
+  }
+  /** Adds a cue when new, drawing its starting weights from `rng`, a stream the host shares with its other systems. */
+  ensureWith(rng: Rng, cue: string): void {
+    this.inner.ensureWith(cue, rng);
+  }
+  /**
+   * `respond` drawing from `rng`, in the order a new cue's weights, the refusal, one draw per action,
+   * the offer coin and the offer, then the latency. If `rng` throws, the learner is left as it was.
+   */
+  respondWith(rng: Rng, cue: string, now: number, o: { distraction?: number; trainability?: number; watched?: boolean; offerable?: A[] } = {}): CueResponse<A> {
+    return this.decode(this.inner.respondWith(cue, now, o.distraction ?? 0, o.trainability ?? 0, o.watched ?? true, this.flags(o.offerable), rng));
+  }
+  /** An act sampled from the offer history among `offerable` (default all), drawing from `rng`; null when none is allowed. */
+  sampleOfferWith(rng: Rng, offerable?: readonly A[]): A | null {
+    const i = this.inner.sampleOfferWith(this.flags(offerable), rng);
+    return i < 0 ? null : (this.actions[i] as A);
+  }
+  private decode(r: Float64Array): CueResponse<A> {
     const g = (i: number) => r[i] as number;
     if (g(0) === 0) return { kind: "ignored", latency: g(3) };
     if (g(0) === 1) return { kind: "none", latency: g(3) };
@@ -79,12 +122,12 @@ export class CueLearner<A extends string> {
   offerTrick(action: A, now: number): void {
     this.inner.offerTrick(this.need(action), now);
   }
-  reward(r: number, now: number, trainability = 0): { cue: string | null; action: A; value: number; credit: number } | null {
+  reward(r: number, now: number, trainability = 0): LearnerCredit<A> | null {
     const x = this.inner.reward(r, now, trainability);
     if (!x.length) return null;
     const cues = this.inner.cues();
     const c = x[0] as number;
-    return { cue: c >= 0 ? (cues[c] ?? null) : null, action: this.actions[x[1] as number] as A, value: x[2] as number, credit: x[3] as number };
+    return { cue: c >= 0 ? (cues[c] ?? null) : null, action: this.actions[x[1] as number] as A, value: x[2] as number, credit: x[3] as number, before: x[4] as number, age: x[5] as number };
   }
   decay(dt: number): void {
     this.inner.decay(dt);
@@ -102,18 +145,23 @@ export class CueLearner<A extends string> {
   setOffer(action: A, v: number): void {
     this.inner.setOffer(this.need(action), v);
   }
+  /** Every cue's weights, inhibition and associability and every offer, read in one call. */
   toJSON(): LearnerState<A> {
+    const t = this.inner.table();
+    const n = this.actions.length;
     const cues: LearnerState<A>["cues"] = {};
     this.inner.cues().forEach((name, c) => {
+      const o = c * (2 * n + 1);
       const wv = {} as Record<A, number>;
       const nv = {} as Record<A, number>;
       this.actions.forEach((a, i) => {
-        wv[a] = this.inner.excitation(c, i);
-        nv[a] = this.inner.inhibition(c, i);
+        wv[a] = t[o + i] as number;
+        nv[a] = t[o + n + i] as number;
       });
-      cues[name] = { w: wv, n: nv, associability: this.inner.associability(c) };
+      cues[name] = { w: wv, n: nv, associability: t[o + 2 * n] as number };
     });
-    const offer = Object.fromEntries(this.actions.map((a, i) => [a, this.inner.offer(i)])) as Record<A, number>;
+    const base = t.length - n;
+    const offer = Object.fromEntries(this.actions.map((a, i) => [a, t[base + i] as number])) as Record<A, number>;
     return { ver: 1, cues, offer };
   }
   load(s: LearnerState<A>): void {

@@ -437,6 +437,62 @@ describe("learner, sleep and memory", () => {
     expect(k.current).toBe("a");
   });
 
+  it("the learner draws from the host's stream in order; refusals switch apart from the latency", () => {
+    const host = (seed: number) => {
+      let a = seed >>> 0;
+      const f = () => {
+        f.n++;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      f.n = 0;
+      return f;
+    };
+    const acts = ["sit", "down", "paw"] as const;
+    const l = new CueLearner({ rng: seededRng(1), actions: acts });
+    const h = host(4);
+    l.ensureWith(h, "sit");
+    expect(h.n).toBe(3);
+    const first = host(4)();
+    expect(l.toJSON().cues.sit?.w.sit).toBe(0.02 + first * 0.03);
+    // a scripted stream: refusal passes (0.99), Gumbel draws, then the latency's three
+    const seq = [0.99, 0.5, 0.5, 0.999, 0.3, 0.6, 0.2];
+    let at = 0;
+    const r = l.respondWith(() => seq[at++] as number, "sit", 0, { distraction: -2 });
+    expect(at).toBe(7);
+    expect(r.kind).toBe("act");
+    const exg = (mu: number, sigma: number, tau: number, u: number, v: number, w: number) =>
+      Math.max(0.02, mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) - tau * Math.log(1 - w));
+    expect(r.latency).toBeCloseTo(exg(0.45, 0.08, 0.45, 0.3, 0.6, 0.2), 12);
+    // the largest Gumbel draw (0.999 on paw) wins at a low bar
+    expect(r.kind === "act" && r.action).toBe("paw");
+    // refusals off: no refusal draw, the latency stays
+    l.configure({ refusals: false });
+    at = 1;
+    const r2 = l.respondWith(() => seq[at++] as number, "sit", 1, { distraction: -2 });
+    expect(at).toBe(7);
+    expect(r2.latency).toBeGreaterThan(0);
+    // an offer from the history among the allowed acts
+    expect(l.sampleOfferWith(() => 0, ["down"])).toBe("down");
+    expect(l.sampleOfferWith(() => 0, [])).toBeNull();
+    // a credit carries the value before and the act's age
+    l.markDone("paw", 1.5);
+    const c = l.reward(1, 1.8);
+    expect(c?.action).toBe("paw");
+    expect(c?.age).toBeCloseTo(0.3, 12);
+    expect((c?.value as number) > (c?.before as number)).toBe(true);
+    // a throwing stream leaves the learner as it was
+    const before = JSON.stringify(l.toJSON());
+    expect(() =>
+      l.respondWith(() => {
+        throw new Error("no draw");
+      }, "new word", 2),
+    ).toThrow("no draw");
+    expect(JSON.stringify(l.toJSON())).toBe(before);
+  });
+
   it("a host stream that throws leaves the chooser as it was and usable", () => {
     const c = new Chooser({ rng: seededRng(1), options: ["a", "b"] as const });
     c.markDone();

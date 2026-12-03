@@ -230,27 +230,95 @@ impl Chooser {
     }
 }
 
+fn learn_config(opts: &[f64]) -> LearnConfig {
+    let d = LearnConfig::default();
+    LearnConfig {
+        alpha: o(opts, 0, d.alpha),
+        theta: o(opts, 1, d.theta),
+        trace_seconds: o(opts, 2, d.trace_seconds),
+        inhibition_decay: o(opts, 3, d.inhibition_decay),
+        offer_rate: o(opts, 4, d.offer_rate),
+        ignore: o(opts, 5, d.ignore),
+        cue_mu: o(opts, 6, d.cue_mu),
+        cue_tau: o(opts, 7, d.cue_tau),
+        noise: o(opts, 8, 1.0) != 0.0,
+        refusals: o(opts, 9, 1.0) != 0.0,
+    }
+}
+
+fn response_vec(r: Response, lat: f64) -> Vec<f64> {
+    match r {
+        Response::Ignored => vec![0.0, -1.0, 0.0, lat],
+        Response::None => vec![1.0, -1.0, 0.0, lat],
+        Response::Act { action, offered } => {
+            vec![2.0, action as f64, f64::from(u8::from(offered)), lat]
+        }
+    }
+}
+
 #[wasm_bindgen]
 pub struct CueLearner(Cl);
 
 #[wasm_bindgen]
 impl CueLearner {
-    /// `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1).
+    /// `opts`: alpha, theta, trace seconds, inhibition decay, offer rate, ignore, cue mu, cue tail, noise (0 or 1), refusals (0 or 1).
     #[wasm_bindgen(constructor)]
     pub fn new(actions: usize, opts: &[f64], seed: u32) -> CueLearner {
-        let d = LearnConfig::default();
-        let cfg = LearnConfig {
-            alpha: o(opts, 0, d.alpha),
-            theta: o(opts, 1, d.theta),
-            trace_seconds: o(opts, 2, d.trace_seconds),
-            inhibition_decay: o(opts, 3, d.inhibition_decay),
-            offer_rate: o(opts, 4, d.offer_rate),
-            ignore: o(opts, 5, d.ignore),
-            cue_mu: o(opts, 6, d.cue_mu),
-            cue_tau: o(opts, 7, d.cue_tau),
-            noise: o(opts, 8, 1.0) != 0.0,
-        };
-        CueLearner(Cl::new(actions, cfg, seed))
+        CueLearner(Cl::new(actions, learn_config(opts), seed))
+    }
+    /// Replaces the settings; same layout as the constructor's `opts`.
+    pub fn configure(&mut self, opts: &[f64]) {
+        self.0.cfg = learn_config(opts);
+    }
+    /// `ensure` drawing a new cue's weights from the caller's stream.
+    #[wasm_bindgen(js_name = ensureWith)]
+    pub fn ensure_with(&mut self, cue: &str, draw: &Draw) -> Result<usize, JsValue> {
+        with_draw(&mut self.0, draw, |l, g| l.ensure_with(cue, g))
+    }
+    /// `respond` drawing from the caller's stream; a throw leaves the learner as it was.
+    #[wasm_bindgen(js_name = respondWith)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn respond_with(
+        &mut self,
+        cue: &str,
+        now: f64,
+        distraction: f64,
+        trainability: f64,
+        watched: bool,
+        offerable: &[u8],
+        draw: &Draw,
+    ) -> Result<Vec<f64>, JsValue> {
+        if offerable.len() != self.0.actions() {
+            return Err(JsError::new("one offerable flag per action").into());
+        }
+        let off: Vec<bool> = offerable.iter().map(|&x| x != 0).collect();
+        let (r, lat) = with_draw(&mut self.0, draw, |l, g| {
+            l.respond_with(cue, now, distraction, trainability, watched, &off, g)
+        })?;
+        Ok(response_vec(r, lat))
+    }
+    /// An action sampled from the offer history among `allowed`, drawing from the caller's stream; -1 when none is allowed.
+    #[wasm_bindgen(js_name = sampleOfferWith)]
+    pub fn sample_offer_with(&mut self, allowed: &[u8], draw: &Draw) -> Result<i32, JsValue> {
+        if allowed.len() != self.0.actions() {
+            return Err(JsError::new("one allowed flag per action").into());
+        }
+        let al: Vec<bool> = allowed.iter().map(|&x| x != 0).collect();
+        let a = with_draw(&mut self.0, draw, |l, g| l.sample_offer_with(&al, g))?;
+        Ok(a.map_or(-1, |x| x as i32))
+    }
+    /// Every cue's row in `cues()` order, each excitation per action, inhibition per action and
+    /// associability, then the offer per action.
+    pub fn table(&self) -> Vec<f64> {
+        let n = self.0.actions();
+        let mut out = Vec::with_capacity(self.0.cues().len() * (2 * n + 1) + n);
+        for c in 0..self.0.cues().len() {
+            out.extend((0..n).map(|a| self.0.excitation(c, a)));
+            out.extend((0..n).map(|a| self.0.inhibition(c, a)));
+            out.push(self.0.associability(c));
+        }
+        out.extend((0..n).map(|a| self.0.offer(a)));
+        out
     }
     pub fn ensure(&mut self, cue: &str) -> usize {
         self.0.ensure(cue)
@@ -276,13 +344,7 @@ impl CueLearner {
         let (r, lat) = self
             .0
             .respond(cue, now, distraction, trainability, watched, &off);
-        match r {
-            Response::Ignored => vec![0.0, -1.0, 0.0, lat],
-            Response::None => vec![1.0, -1.0, 0.0, lat],
-            Response::Act { action, offered } => {
-                vec![2.0, action as f64, f64::from(u8::from(offered)), lat]
-            }
-        }
+        response_vec(r, lat)
     }
     #[wasm_bindgen(js_name = markDone)]
     pub fn mark_done(&mut self, action: usize, now: f64) {
@@ -292,7 +354,7 @@ impl CueLearner {
     pub fn offer_trick(&mut self, action: usize, now: f64) {
         self.0.offer_trick(action, now);
     }
-    /// `[cue or -1, action, value, credit]` or empty when nothing was eligible.
+    /// `[cue or -1, action, value, credit, value before, age]` or empty when nothing was eligible.
     pub fn reward(&mut self, r: f64, now: f64, trainability: f64) -> Vec<f64> {
         self.0.reward(r, now, trainability).map_or(Vec::new(), |c| {
             vec![
@@ -300,6 +362,8 @@ impl CueLearner {
                 c.action as f64,
                 c.value,
                 c.credit,
+                c.before,
+                c.age,
             ]
         })
     }

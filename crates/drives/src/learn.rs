@@ -29,6 +29,8 @@ pub struct LearnConfig {
     pub cue_tau: f64,
     /// false: no non compliance, no latency (the canned path)
     pub noise: bool,
+    /// false: never ignores a cue, the latency stays (default true)
+    pub refusals: bool,
 }
 
 impl Default for LearnConfig {
@@ -43,6 +45,7 @@ impl Default for LearnConfig {
             cue_mu: 0.45,
             cue_tau: 0.45,
             noise: true,
+            refusals: true,
         }
     }
 }
@@ -75,8 +78,13 @@ pub struct Credit {
     pub value: f64,
     /// eligibility weight of the credited act, 0 to 1
     pub credit: f64,
+    /// net value before the update
+    pub before: f64,
+    /// seconds from the act (its end, or its start when not done) to the reward
+    pub age: f64,
 }
 
+#[derive(Clone)]
 pub struct CueLearner {
     pub cfg: LearnConfig,
     actions: usize,
@@ -114,11 +122,18 @@ impl CueLearner {
     }
     /// The index of a cue, adding it with small random weights when new.
     pub fn ensure(&mut self, cue: &str) -> usize {
+        let mut r = self.rng.clone();
+        let i = self.ensure_with(cue, &mut r);
+        self.rng = r;
+        i
+    }
+    /// [`CueLearner::ensure`] drawing a new cue's weights from the caller's stream.
+    pub fn ensure_with(&mut self, cue: &str, rng: &mut dyn Rng) -> usize {
         if let Some(i) = self.cue_index(cue) {
             return i;
         }
         let row: Vec<f64> = (0..self.actions)
-            .map(|_| 0.02 + self.rng.next_f64() * 0.03)
+            .map(|_| 0.02 + rng.next_f64() * 0.03)
             .collect();
         self.cues.push(cue.to_string());
         self.w.push(row);
@@ -161,12 +176,19 @@ impl CueLearner {
 
     /// Samples an action from the offer history (free operant), among `allowed`.
     pub fn sample_offer(&mut self, allowed: &[bool]) -> Option<usize> {
+        let mut r = self.rng.clone();
+        let a = self.sample_offer_with(allowed, &mut r);
+        self.rng = r;
+        a
+    }
+    /// [`CueLearner::sample_offer`] drawing from the caller's stream.
+    pub fn sample_offer_with(&self, allowed: &[bool], rng: &mut dyn Rng) -> Option<usize> {
         let e: Vec<(usize, f64)> = (0..self.actions)
             .filter(|&a| allowed.get(a).copied().unwrap_or(true))
             .map(|a| (a, libm::exp(self.offer[a] * 2.0)))
             .collect();
         let tot: f64 = e.iter().map(|x| x.1).sum();
-        let mut r = self.rng.next_f64() * tot;
+        let mut r = rng.next_f64() * tot;
         for &(a, w) in &e {
             r -= w;
             if r <= 0.0 {
@@ -189,14 +211,41 @@ impl CueLearner {
         watched: bool,
         offerable: &[bool],
     ) -> (Response, f64) {
-        let c = self.ensure(cue);
+        let mut r = self.rng.clone();
+        let out = self.respond_with(
+            cue,
+            now,
+            distraction,
+            trainability,
+            watched,
+            offerable,
+            &mut r,
+        );
+        self.rng = r;
+        out
+    }
+    /// [`CueLearner::respond`] drawing from the caller's stream: a new cue's
+    /// weights, the refusal, one Gumbel draw per action, the offer coin and
+    /// the offer, then the latency, in that order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn respond_with(
+        &mut self,
+        cue: &str,
+        now: f64,
+        distraction: f64,
+        trainability: f64,
+        watched: bool,
+        offerable: &[bool],
+        rng: &mut dyn Rng,
+    ) -> (Response, f64) {
+        let c = self.ensure_with(cue, rng);
         let tr = trainability;
-        if self.cfg.noise {
+        if self.cfg.noise && self.cfg.refusals {
             let p = (self.cfg.ignore - 0.08 * tr
                 + 0.4 * distraction
                 + if watched { 0.0 } else { 0.15 })
             .clamp(0.03, 0.85);
-            if self.rng.next_f64() < p {
+            if rng.next_f64() < p {
                 self.push(Entry {
                     cue: Some(c),
                     action: None,
@@ -210,7 +259,7 @@ impl CueLearner {
         let mut best = None;
         let mut bs = 0.75 + distraction;
         for a in 0..self.actions {
-            let u = self.rng.next_f64();
+            let u = rng.next_f64();
             let g = -libm::log(-libm::log(u + 1e-9) + 1e-9) * 0.55;
             let s = self.value(c, a) * 4.0 * (1.0 + 0.1 * tr) + g;
             if s > bs {
@@ -219,8 +268,8 @@ impl CueLearner {
             }
         }
         let mut offered = false;
-        if best.is_none() && self.rng.next_f64() < 0.5 && distraction < 0.8 {
-            best = self.sample_offer(offerable);
+        if best.is_none() && rng.next_f64() < 0.5 && distraction < 0.8 {
+            best = self.sample_offer_with(offerable, rng);
             offered = best.is_some();
         }
         let lat = if self.cfg.noise {
@@ -228,7 +277,7 @@ impl CueLearner {
                 self.cfg.cue_mu * (1.0 - 0.15 * tr),
                 0.08,
                 self.cfg.cue_tau * (1.0 - 0.2 * tr),
-                &mut self.rng,
+                rng,
             )
         } else {
             0.0
@@ -286,6 +335,7 @@ impl CueLearner {
                 continue;
             }
             let Some(a) = e.action else { continue };
+            let before = e.cue.map_or(0.0, |c| self.value(c, a));
             if let Some(c) = e.cue {
                 let v = self.value(c, a);
                 let al = self.al[c];
@@ -311,6 +361,8 @@ impl CueLearner {
                 action: a,
                 value,
                 credit: wgt,
+                before,
+                age,
             });
         }
         None
@@ -433,5 +485,76 @@ mod tests {
         assert_eq!(c.action, 2);
         assert!(c.cue.is_none());
         assert!(l.offer(2) > before);
+    }
+
+    struct Count(Mulberry32, usize);
+    impl Rng for Count {
+        fn next_f64(&mut self) -> f64 {
+            self.1 += 1;
+            self.0.next_f64()
+        }
+    }
+
+    #[test]
+    fn a_caller_stream_takes_every_draw_in_order() {
+        // 4 actions: a new cue draws 4 weights, then the refusal, 4 Gumbel draws, and 3 for the latency
+        let mut l = CueLearner::new(4, LearnConfig::default(), 9);
+        let mut h = Count(Mulberry32::new(1), 0);
+        let c = l.ensure_with("sit", &mut h);
+        assert_eq!(h.1, 4);
+        let mut fresh = Mulberry32::new(1);
+        assert_eq!(
+            l.excitation(c, 0).to_bits(),
+            (0.02 + fresh.next_f64() * 0.03).to_bits()
+        );
+        // the learner's own stream is untouched: a copy with the same seed answers the same
+        let mut twin = CueLearner::new(4, LearnConfig::default(), 9);
+        twin.ensure("x");
+        let mut own = l.clone();
+        own.ensure("x");
+        assert_eq!(
+            own.excitation(1, 2).to_bits(),
+            twin.excitation(0, 2).to_bits()
+        );
+        // one refusal draw: low distraction and a pass leave 4 Gumbel draws and the latency
+        let n0 = h.1;
+        let (r, lat) = l.respond_with("sit", 0.0, -5.0, 0.0, true, &[true; 4], &mut h);
+        assert!(lat >= 0.02);
+        let used = h.1 - n0;
+        match r {
+            Response::Ignored => assert_eq!(used, 1),
+            Response::Act { .. } => assert_eq!(used, 1 + 4 + 3),
+            // nothing cleared the bar: a coin, maybe an offer, then the latency
+            Response::None => assert!(used == 1 + 4 + 1 + 3 || used == 1 + 4 + 1 + 1 + 3, "{used}"),
+        }
+        // refusals off: the refusal draw goes, the latency stays
+        l.cfg.refusals = false;
+        let n1 = h.1;
+        let (r2, _) = l.respond_with("sit", 1.0, -5.0, 0.0, true, &[true; 4], &mut h);
+        assert_ne!(r2, Response::Ignored);
+        let used2 = h.1 - n1;
+        assert!(
+            used2 == 4 + 3 || used2 == 4 + 1 + 3 || used2 == 4 + 1 + 1 + 3,
+            "{used2}"
+        );
+    }
+
+    #[test]
+    fn a_credit_carries_the_value_before_and_the_age() {
+        let mut l = learner();
+        let c = l.ensure("sit");
+        let v0 = l.value(c, 1);
+        l.push(Entry {
+            cue: Some(c),
+            action: Some(1),
+            t: 0.0,
+            done: None,
+            credited: false,
+        });
+        l.mark_done(1, 0.5);
+        let k = l.reward(1.0, 0.8, 0.0).expect("credit");
+        assert_eq!(k.before.to_bits(), v0.to_bits());
+        assert!((k.age - 0.3).abs() < 1e-12);
+        assert!(k.value > k.before);
     }
 }
