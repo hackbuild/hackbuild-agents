@@ -155,7 +155,13 @@ impl Sleep {
     /// [`Sleep::step`] with the body clock value given (0 to 1) instead of
     /// the hour, drawing from the caller's stream: a host that shares one
     /// random stream across its systems keeps its draw order.
-    pub fn step_with(&mut self, game_minutes: f64, clock: f64, negative: bool, rng: &mut dyn Rng) -> bool {
+    pub fn step_with(
+        &mut self,
+        game_minutes: f64,
+        clock: f64,
+        negative: bool,
+        rng: &mut dyn Rng,
+    ) -> bool {
         if self.stage == Stage::Awake {
             return false;
         }
@@ -260,7 +266,11 @@ mod tests {
             lent.pressure_step(0.1 / 60.0, 1.0);
             let a = own.step(0.1, h, k < 50);
             let b = lent.step_with(0.1, body_clock(h), k < 50, &mut host);
-            assert_eq!((a, own.stage(), own.stage_t().to_bits()), (b, lent.stage(), lent.stage_t().to_bits()), "step {k}");
+            assert_eq!(
+                (a, own.stage(), own.stage_t().to_bits()),
+                (b, lent.stage(), lent.stage_t().to_bits()),
+                "step {k}"
+            );
             if a {
                 break;
             }
@@ -271,7 +281,16 @@ mod tests {
 
     #[test]
     fn the_clock_value_decides_whether_a_brief_wake_ends_the_sleep() {
-        let mut s = Sleep::new(SleepConfig { wake: 1.0, nrem: 0.1, rem: 0.1, ..SleepConfig::default() }, 0.0, 1);
+        let mut s = Sleep::new(
+            SleepConfig {
+                wake: 1.0,
+                nrem: 0.1,
+                rem: 0.1,
+                ..SleepConfig::default()
+            },
+            0.0,
+            1,
+        );
         let mut r = Mulberry32::new(3);
         s.lie_down_with(false, &mut r);
         let mut ended = false;

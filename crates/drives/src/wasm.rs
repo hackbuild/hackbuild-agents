@@ -307,7 +307,11 @@ impl agent_rng::Rng for JsDraw<'_> {
 }
 
 /// Runs `f` on the machine with the host's stream; on a throw the machine is put back as it was.
-fn with_draw<T>(s: &mut Sl, draw: &Draw, f: impl FnOnce(&mut Sl, &mut JsDraw) -> T) -> Result<T, JsValue> {
+fn with_draw<T>(
+    s: &mut Sl,
+    draw: &Draw,
+    f: impl FnOnce(&mut Sl, &mut JsDraw) -> T,
+) -> Result<T, JsValue> {
     let saved = s.clone();
     let mut d = JsDraw(draw, None);
     let out = f(s, &mut d);
@@ -355,8 +359,16 @@ impl Sleep {
         with_draw(&mut self.0, draw, |s, d| s.lie_down_with(negative, d))
     }
     #[wasm_bindgen(js_name = stepWith)]
-    pub fn step_with(&mut self, game_minutes: f64, clock: f64, negative: bool, draw: &Draw) -> Result<bool, JsValue> {
-        with_draw(&mut self.0, draw, |s, d| s.step_with(game_minutes, clock, negative, d))
+    pub fn step_with(
+        &mut self,
+        game_minutes: f64,
+        clock: f64,
+        negative: bool,
+        draw: &Draw,
+    ) -> Result<bool, JsValue> {
+        with_draw(&mut self.0, draw, |s, d| {
+            s.step_with(game_minutes, clock, negative, d)
+        })
     }
     #[wasm_bindgen(getter)]
     pub fn pressure(&self) -> f64 {
