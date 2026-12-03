@@ -53,7 +53,7 @@ const brain = {
       motor.mode = 'stop'; motor.face = null; motor.ignore = null; dog.postureT.sit = dog.postureT.down = dog.postureT.bow = dog.postureT.reach = 0; dog.pawLift = 0;
       if (dog.org) dog.org.inert.capture();
       if (prev === 'sleep') { this.stage = 'awake'; SLEEP.wakeUp(); if (dog.org) dog.org.rem = 0; }
-      this.dwell = now + (ON('L.noise') ? ORG.exg(TV('Br.dwellMu'), 1, TV('Br.dwellTau')) : 6);
+      chooseShape(); CHOOSE.setWith(RNG, b, now); this.dwell = CHOOSE.dwellUntil;
     }
   },
   stimulus(kind, s = 1) {

@@ -1,5 +1,14 @@
 // dog brain: choice. Each behaviour gets a utility from drives, percepts and learning; the choice keeps
-// one long enough to finish, and records why.
+// one long enough to finish, and records why. The sampled choice, its dwell and its latencies are the
+// library's Chooser, stepped on the yard's stream (RNG) so the draw order stays; the yard keeps its
+// pending switch (it also carries the cue's go function and where the head looks) and the canned
+// argmax path, whose line is drawn before its dwell.
+const CHOOSE = new HDRIVE.Chooser({ rng: () => 0.5, options: BEH });
+ENV.dispose(() => CHOOSE.free());
+const chooseShape = () => CHOOSE.configure({
+  temperature: TV('Br.temp'), commitment: TV('Br.commit') * (1 + 0.35 * PT('independence')), dwellMu: TV('Br.dwellMu'), dwellTau: TV('Br.dwellTau'),
+  reactMu: TV('Br.reactMu'), reactTau: TV('Br.reactTau'), reactScale: 1 - 0.12 * PT('reactivity'), sample: ON('L.sample'), noise: ON('L.noise'),
+});
 Object.assign(brain, {
   utilities() {
     const U = this.util, d = this.d, org = ON('L.organic');
@@ -61,25 +70,18 @@ Object.assign(brain, {
     if (this.pending) { if (now >= this.pending.at) { const p = this.pending; this.pending = null; if (p.fn) p.fn(); else { this.kindNext = p.kind; this.causeNext = p.ev; this.set(p.b, p.why); } } return; }
     let best = 'idle', bv = -1; for (const b of BEH) if (U[b] > bv) { bv = U[b]; best = b; }
     if (!ON('L.sample')) { U[this.cur] += 0.12; if (U[this.cur] >= bv) best = this.cur; if (best !== this.cur) { this.lastChoice = { at: now, U: Object.assign({}, U), cur: this.cur, best, picked: best, path: 'argmax' }; this.kindNext = 'top'; this.causeNext = this.choiceEv(best, whyOf(best), 'top'); this.set(best, whyOf(best)); } return; }
-    const commit = TV('Br.commit') * (1 + 0.35 * PT('independence'));
-    const curU = U[this.cur] + (this.done ? -1 : commit);
-    const lat = mul => ON('L.noise') ? ORG.exg(TV('Br.reactMu') * mul * (1 - 0.12 * PT('reactivity')), 0.06, TV('Br.reactTau') * mul) : 0;
-    // react: something much better that cannot wait starts after a short heavy tailed latency, while the head already turns to it
-    if (best !== this.cur && bv > curU + 0.05 && (REACTIVE.has(best) || (this.forced && this.forced.b === best && this.forced.until > now))) {
-      this.pending = { b: best, why: whyOf(best), at: now + lat(1), look: this.causeOf(best) };
-      { const P = this.pending, kind = this.forced && this.forced.b === best && this.forced.until > now ? 'forced' : 'react'; P.kind = kind; this.lastChoice = { at: now, U: Object.assign({}, U), cur: this.cur, curU, commit, best, picked: best, path: 'react', lat: P.at - now }; P.ev = this.choiceEv(best, P.why, kind, P.at - now); }
-      return;
-    }
-    // otherwise choose only when the current act is done or its dwell ran out: sample, so the best option usually but not always wins
-    if (this.done || now > this.dwell) {
-      const T = TV('Br.temp'), ex = BEH.map(b => [b, Math.exp(((b === this.cur ? curU : U[b]) - bv) / T)]);
-      let tot = ex.reduce((s, x) => s + x[1], 0), r = RNG() * tot, pickB = best; for (const [b, w] of ex) if ((r -= w) <= 0) { pickB = b; break; }
-      this.dwell = now + ORG.exg(TV('Br.dwellMu'), 1, TV('Br.dwellTau'));
-      if (pickB !== this.cur) this.pending = { b: pickB, why: whyOf(pickB) + (pickB !== best ? ', took a lower scored option this time' : ''), at: now + lat(0.6), look: this.causeOf(pickB) };
-      else this.done = false;
-      this.lastChoice = { at: now, U: Object.assign({}, U), cur: this.cur, curU, commit, T, probs: Object.fromEntries(ex.map(([b, w]) => [b, w / tot])), best, picked: pickB, path: 'sample' };
-      if (pickB !== this.cur) { const P = this.pending; P.kind = pickB !== best ? 'sampled' : 'top'; this.lastChoice.lat = P.at - now; P.ev = this.choiceEv(pickB, P.why, P.kind, P.at - now); }
-    }
+    chooseShape();
+    CHOOSE.dwellUntil = this.dwell; if (this.done) CHOOSE.markDone();
+    const d = CHOOSE.updateWith(RNG, now, U, REACTIVE, this.forced && this.forced.until > now ? this.forced.b : undefined);
+    this.dwell = CHOOSE.dwellUntil; this.done = CHOOSE.done;
+    // react: something much better that cannot wait starts after a short heavy tailed latency, while the head already turns to it.
+    // otherwise it chose only because the act is done or its dwell ran out: a sample, so the best option usually but not always wins
+    if (!d.pending) return;
+    CHOOSE.cancel();
+    const b = d.pending.id, kind = d.reason === 'reactive' ? 'react' : d.reason;
+    const P = this.pending = { b, why: whyOf(b) + (kind === 'sampled' ? ', took a lower scored option this time' : ''), at: d.pending.at, look: this.causeOf(b), kind };
+    this.lastChoice = { at: now, U: Object.assign({}, U), cur: this.cur, best: d.best, picked: b, path: kind === 'react' || kind === 'forced' ? 'react' : 'sample', p: d.probability, lat: P.at - now };
+    P.ev = this.choiceEv(b, P.why, kind, P.at - now);
   },
   // the sense event a choice answers: the newest sighting of the thing causeOf() turns the head to
   causeKey(b) { return ({ fetch: 'ball', chase: 'squirrel', greet: 'you', beg: 'you', playbow: 'you', obey: 'you', eat: 'bowl', treat: 'treat', sniff: 'scent', investigate: 'point' })[b] || null; },

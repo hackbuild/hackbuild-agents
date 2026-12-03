@@ -43,16 +43,26 @@ class Chooser<B extends string> {
   readonly options: readonly B[];
   readonly current: B;
   readonly done: boolean;
-  readonly dwellUntil: number;
+  dwellUntil: number;
+  cancel(): void;
+  configure(o: ChooserConfig): void;
   free(): void;
   markDone(): void;
   set(id: B, now: number): void;
   setTemperature(t: number, commitment: number): void;
+  setWith(rng: Rng, id: B, now: number): void;
   update(now: number, utilities: Partial<Record<B, number>>, reactive?: Iterable<B>, forced?: B): Decision<B>;
+  updateWith(rng: Rng, now: number, utilities: Partial<Record<B, number>>, reactive?: Iterable<B>, forced?: B): Decision<B>;
 }
 ```
 
 Softmax with commitment and reactive latencies; every decision has a why.
+
+```ts
+type ChooserConfig = Omit<ChooserOptions<string>, "rng" | "options" | "start">
+```
+
+The settings `Chooser.configure` replaces: the options without the stream and the option list.
 
 ```ts
 interface ChooserOptions<B extends string> {
@@ -63,6 +73,7 @@ interface ChooserOptions<B extends string> {
   options: readonly B[];
   reactMargin?: number;
   reactMu?: number;
+  reactScale?: number;
   reactTau?: number;
   rng: Rng;
   sample?: boolean;

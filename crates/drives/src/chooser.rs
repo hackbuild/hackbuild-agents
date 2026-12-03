@@ -21,6 +21,9 @@ pub struct ChooserConfig {
     pub react_tau: f64,
     /// a reactive option must beat the current act by this margin
     pub react_margin: f64,
+    /// a factor on the latency mean after the urgency multiplier, for a
+    /// personality's reactivity (default 1)
+    pub react_scale: f64,
     /// false: argmax with a fixed hysteresis (the canned path)
     pub sample: bool,
     /// false: no latencies, a fixed 6 s dwell (the canned path)
@@ -37,6 +40,7 @@ impl Default for ChooserConfig {
             react_mu: 0.3,
             react_tau: 0.3,
             react_margin: 0.05,
+            react_scale: 1.0,
             sample: true,
             noise: true,
         }
@@ -105,6 +109,7 @@ pub struct Decision {
     pub why: String,
 }
 
+#[derive(Clone)]
 pub struct Chooser {
     pub cfg: ChooserConfig,
     names: Vec<String>,
@@ -137,6 +142,13 @@ impl Chooser {
     pub fn current(&self) -> usize {
         self.current
     }
+    /// The number of options.
+    pub fn len(&self) -> usize {
+        self.names.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
     pub fn pending(&self) -> Option<Pending> {
         self.pending
     }
@@ -153,24 +165,36 @@ impl Chooser {
     pub fn is_done(&self) -> bool {
         self.done
     }
-    fn exg(&mut self, mu: f64, sigma: f64, tau: f64) -> f64 {
-        ex_gaussian(mu, sigma, tau, &mut self.rng)
-    }
-    fn latency(&mut self, mul: f64) -> f64 {
+    fn latency(&self, mul: f64, rng: &mut dyn Rng) -> f64 {
         if self.cfg.noise {
-            let (mu, tau) = (self.cfg.react_mu * mul, self.cfg.react_tau * mul);
-            self.exg(mu, 0.06, tau)
+            let mu = self.cfg.react_mu * mul * self.cfg.react_scale;
+            ex_gaussian(mu, 0.06, self.cfg.react_tau * mul, rng)
         } else {
             0.0
         }
     }
+    /// Drops a pending switch; the current act holds.
+    pub fn cancel(&mut self) {
+        self.pending = None;
+    }
+    /// Moves the next look: the chooser samples again once `now` passes it.
+    pub fn set_dwell_until(&mut self, t: f64) {
+        self.dwell = t;
+    }
     /// Switches now, outside the chooser (a cue, a command); a new dwell is drawn.
     pub fn set(&mut self, option: usize, now: f64) {
+        let mut r = self.rng.clone();
+        self.set_with(option, now, &mut r);
+        self.rng = r;
+    }
+    /// [`Chooser::set`] drawing from the caller's stream instead of its own.
+    pub fn set_with(&mut self, option: usize, now: f64, rng: &mut dyn Rng) {
+        assert!(option < self.names.len(), "option out of range");
         if option != self.current {
             self.current = option;
             self.done = false;
             self.dwell = if self.cfg.noise {
-                now + self.exg(self.cfg.dwell_mu, 1.0, self.cfg.dwell_tau)
+                now + ex_gaussian(self.cfg.dwell_mu, 1.0, self.cfg.dwell_tau, rng)
             } else {
                 now + 6.0
             };
@@ -187,6 +211,23 @@ impl Chooser {
         u: &[f64],
         reactive: &[bool],
         forced: Option<usize>,
+    ) -> Decision {
+        let mut r = self.rng.clone();
+        let d = self.update_with(now, u, reactive, forced, &mut r);
+        self.rng = r;
+        d
+    }
+
+    /// [`Chooser::update`] drawing from the caller's stream instead of its
+    /// own: a host that shares one random stream across its systems keeps
+    /// its draw order (the sample, then the dwell, then the latency).
+    pub fn update_with(
+        &mut self,
+        now: f64,
+        u: &[f64],
+        reactive: &[bool],
+        forced: Option<usize>,
+        rng: &mut dyn Rng,
     ) -> Decision {
         assert_eq!(u.len(), self.names.len(), "one utility per option");
         let mut best = 0;
@@ -218,7 +259,7 @@ impl Chooser {
         };
         if let Some(p) = self.pending {
             if now >= p.at {
-                self.set(p.option, now);
+                self.set_with(p.option, now, rng);
                 let why = format!(
                     "{}: {} switch after {} ms, utility now {}",
                     self.names[p.option],
@@ -256,7 +297,7 @@ impl Chooser {
             let held = u[cur] + 0.12;
             let (pick, uv) = if held >= bv { (cur, held) } else { (best, bv) };
             if pick != cur {
-                self.set(pick, now);
+                self.set_with(pick, now, rng);
                 let why = format!(
                     "{}: top score {}, over {} {} with hysteresis",
                     self.names[pick],
@@ -282,7 +323,7 @@ impl Chooser {
             && bv > cur_u + self.cfg.react_margin
             && (reactive.get(best).copied().unwrap_or(false) || is_forced)
         {
-            let lat = self.latency(1.0);
+            let lat = self.latency(1.0, rng);
             let reason = if is_forced {
                 Reason::Forced
             } else {
@@ -312,7 +353,7 @@ impl Chooser {
                 .map(|b| libm::exp(((if b == cur { cur_u } else { u[b] }) - bv) / t))
                 .collect();
             let tot: f64 = ex.iter().sum();
-            let mut r = self.rng.next_f64() * tot;
+            let mut r = rng.next_f64() * tot;
             let mut pick = best;
             for (b, &w) in ex.iter().enumerate() {
                 r -= w;
@@ -322,9 +363,9 @@ impl Chooser {
                 }
             }
             let p = ex[pick] / tot;
-            self.dwell = now + self.exg(self.cfg.dwell_mu, 1.0, self.cfg.dwell_tau);
+            self.dwell = now + ex_gaussian(self.cfg.dwell_mu, 1.0, self.cfg.dwell_tau, rng);
             if pick != cur {
-                let lat = self.latency(0.6);
+                let lat = self.latency(0.6, rng);
                 let reason = if pick == best {
                     Reason::Top
                 } else {
@@ -429,5 +470,92 @@ mod tests {
         let mut c = Chooser::new(names(2), cfg, 1, 0);
         assert_eq!(c.update(0.0, &[0.5, 0.6], &[false; 2], None).current, 0);
         assert_eq!(c.update(0.0, &[0.5, 0.63], &[false; 2], None).current, 1);
+    }
+
+    #[test]
+    fn update_on_its_own_stream_equals_update_with_a_copy_and_leaves_a_host_run_alone() {
+        let u = [0.3, 0.5, 0.45, 0.9];
+        let re = [false, false, false, true];
+        let mut a = Chooser::new(names(4), ChooserConfig::default(), 5, 0);
+        let mut b = Chooser::new(names(4), ChooserConfig::default(), 77, 0);
+        let mut host = Mulberry32::new(5);
+        let mut t = 0.0;
+        for k in 0..400 {
+            t += 0.25;
+            let uu = if k % 50 < 10 {
+                u
+            } else {
+                [0.3, 0.5, 0.45, 0.0]
+            };
+            if k % 37 == 0 {
+                a.mark_done();
+                b.mark_done();
+            }
+            let da = a.update(t, &uu, &re, None);
+            let db = b.update_with(t, &uu, &re, None, &mut host);
+            assert_eq!(
+                (da.current, da.reason, da.why.clone()),
+                (db.current, db.reason, db.why.clone())
+            );
+            assert_eq!(a.dwell_until().to_bits(), b.dwell_until().to_bits());
+        }
+        // b's own stream never moved: it still draws seed 77's first number
+        let mut fresh = Mulberry32::new(77);
+        assert_eq!(b.rng.next_f64().to_bits(), fresh.next_f64().to_bits());
+    }
+
+    struct Script(Vec<f64>, usize);
+    impl Rng for Script {
+        fn next_f64(&mut self) -> f64 {
+            self.1 += 1;
+            self.0[self.1 - 1]
+        }
+    }
+
+    #[test]
+    fn a_caller_stream_is_drawn_sample_then_dwell_then_latency() {
+        let seq = vec![0.05, 0.3, 0.6, 0.2, 0.7, 0.1, 0.9];
+        let mut c = Chooser::new(names(3), ChooserConfig::default(), 1, 0);
+        c.mark_done();
+        let mut s = Script(seq.clone(), 0);
+        let d = c.update_with(0.0, &[0.1, 0.6, 0.2], &[false; 3], None, &mut s);
+        assert_eq!(s.1, 7);
+        assert_eq!(d.reason, Reason::Top);
+        let mut dw = Script(seq[1..4].to_vec(), 0);
+        let mut la = Script(seq[4..7].to_vec(), 0);
+        assert_eq!(
+            c.dwell_until().to_bits(),
+            ex_gaussian(5.0, 1.0, 7.0, &mut dw).to_bits()
+        );
+        let lat = ex_gaussian(0.3 * 0.6, 0.06, 0.3 * 0.6, &mut la);
+        assert_eq!(d.pending.unwrap().latency.to_bits(), lat.to_bits());
+    }
+
+    #[test]
+    fn reactivity_scales_the_latency_mean_and_cancel_drops_a_switch() {
+        let mean = |scale: f64| {
+            let cfg = ChooserConfig {
+                react_scale: scale,
+                react_tau: 0.0,
+                ..Default::default()
+            };
+            let mut s = 0.0;
+            for seed in 0..2000 {
+                let mut c = Chooser::new(names(2), cfg, seed, 0);
+                let d = c.update(0.0, &[0.1, 0.9], &[false, true], None);
+                s += d.pending.unwrap().latency;
+            }
+            s / 2000.0
+        };
+        // tail 0: the mean is react_mu times the scale, 0.3 and 0.15 (computed)
+        assert!((mean(1.0) - 0.3).abs() < 0.01);
+        assert!((mean(0.5) - 0.15).abs() < 0.01);
+        let mut c = Chooser::new(names(2), ChooserConfig::default(), 3, 0);
+        let d = c.update(0.0, &[0.1, 0.9], &[false, true], None);
+        assert!(d.pending.is_some());
+        c.cancel();
+        assert!(c.pending().is_none());
+        c.set_dwell_until(42.0);
+        assert_eq!(c.dwell_until(), 42.0);
     }
 }

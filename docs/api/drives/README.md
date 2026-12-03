@@ -71,11 +71,59 @@ get done(): boolean;
 get dwellUntil(): number;
 ```
 
+When the chooser samples again; setting it moves the next look.
+
 ###### Returns
 
 `number`
 
+###### Set Signature
+
+```ts
+set dwellUntil(t): void;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `t` | `number` |
+
+###### Returns
+
+`void`
+
 #### Methods
+
+##### cancel()
+
+```ts
+cancel(): void;
+```
+
+Drops a pending switch; the current act holds.
+
+###### Returns
+
+`void`
+
+##### configure()
+
+```ts
+configure(o): void;
+```
+
+Replaces the settings; the stream, options and state stay. Settings left out go back to their defaults.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `o` | [`ChooserConfig`](#chooserconfig) |
+
+###### Returns
+
+`void`
 
 ##### free()
 
@@ -137,6 +185,30 @@ setTemperature(t, commitment): void;
 
 `void`
 
+##### setWith()
+
+```ts
+setWith(
+   rng, 
+   id, 
+   now
+): void;
+```
+
+Switches now drawing the dwell from `rng`, a stream the host shares with its other systems.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `id` | `B` |
+| `now` | `number` |
+
+###### Returns
+
+`void`
+
 ##### update()
 
 ```ts
@@ -154,6 +226,36 @@ One update. Options missing from `utilities` score 0.
 
 | Parameter | Type | Default value |
 | ------ | ------ | ------ |
+| `now` | `number` | `undefined` |
+| `utilities` | `Partial`\<`Record`\<`B`, `number`\>\> | `undefined` |
+| `reactive?` | `Iterable`\<`B`\> | `[]` |
+| `forced?` | `B` | `undefined` |
+
+###### Returns
+
+[`Decision`](#decision)\<`B`\>
+
+##### updateWith()
+
+```ts
+updateWith(
+   rng, 
+   now, 
+   utilities, 
+   reactive?, 
+   forced?
+): Decision<B>;
+```
+
+`update` drawing from `rng` instead of the chooser's own stream, in the
+order the sample, the dwell, then the latency. If `rng` throws, the
+chooser is left as it was and the error is rethrown.
+
+###### Parameters
+
+| Parameter | Type | Default value |
+| ------ | ------ | ------ |
+| `rng` | [`Rng`](#rng) | `undefined` |
 | `now` | `number` | `undefined` |
 | `utilities` | `Partial`\<`Record`\<`B`, `number`\>\> | `undefined` |
 | `reactive?` | `Iterable`\<`B`\> | `[]` |
@@ -1502,6 +1604,7 @@ Options of a `Chooser`: the injected rng, the option names, and the softmax, com
 | <a id="property-options-1"></a> `options` | readonly `B`[] | the acts it chooses between |
 | <a id="property-reactmargin"></a> `reactMargin?` | `number` | a reactive switch needs a score this much above the current act's (default 0.05) |
 | <a id="property-reactmu"></a> `reactMu?` | `number` | reaction latency to a better option: ex-Gaussian mean, seconds (default 0.3) |
+| <a id="property-reactscale"></a> `reactScale?` | `number` | a factor on the latency mean, for a personality's reactivity (default 1) |
 | <a id="property-reacttau"></a> `reactTau?` | `number` | the latency's tail, seconds (default 0.3) |
 | <a id="property-rng"></a> `rng` | [`Rng`](#rng) | the random source; seededRng(n) gives the same run every time |
 | <a id="property-sample"></a> `sample?` | `boolean` | false gives argmax with hysteresis (the canned path) |
@@ -1654,6 +1757,16 @@ The tunable lengths and rates of the sleep machine; a missing field keeps the de
 | <a id="property-wake"></a> `wake?` | `number` |
 
 ## Type Aliases
+
+### ChooserConfig
+
+```ts
+type ChooserConfig = Omit<ChooserOptions<string>, "rng" | "options" | "start">;
+```
+
+The settings `Chooser.configure` replaces: the options without the stream and the option list.
+
+***
 
 ### CueResponse
 

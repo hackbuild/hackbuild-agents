@@ -1,7 +1,7 @@
 //! wasm-bindgen surface. Decisions and responses come back as small
 //! number arrays; the TypeScript package names their fields.
 
-use crate::chooser::{Chooser as Ch, ChooserConfig, Reason};
+use crate::chooser::{Chooser as Ch, ChooserConfig, Decision, Reason};
 use crate::drives::Drives as Dr;
 use crate::golden;
 use crate::learn::{CueLearner as Cl, LearnConfig, Response};
@@ -71,6 +71,22 @@ fn reason_index(r: Reason) -> f64 {
     }
 }
 
+fn chooser_config(opts: &[f64]) -> ChooserConfig {
+    let d = ChooserConfig::default();
+    ChooserConfig {
+        temperature: o(opts, 0, d.temperature),
+        commitment: o(opts, 1, d.commitment),
+        dwell_mu: o(opts, 2, d.dwell_mu),
+        dwell_tau: o(opts, 3, d.dwell_tau),
+        react_mu: o(opts, 4, d.react_mu),
+        react_tau: o(opts, 5, d.react_tau),
+        react_margin: o(opts, 6, d.react_margin),
+        sample: o(opts, 7, 1.0) != 0.0,
+        noise: o(opts, 8, 1.0) != 0.0,
+        react_scale: o(opts, 9, d.react_scale),
+    }
+}
+
 #[wasm_bindgen]
 pub struct Chooser {
     inner: Ch,
@@ -79,7 +95,7 @@ pub struct Chooser {
 
 #[wasm_bindgen]
 impl Chooser {
-    /// `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1).
+    /// `opts`: temperature, commitment, dwell mu, dwell tail, react mu, react tail, react margin, sample (0 or 1), noise (0 or 1), react scale.
     #[wasm_bindgen(constructor)]
     pub fn new(
         names: Vec<String>,
@@ -90,20 +106,8 @@ impl Chooser {
         if start >= names.len() {
             return Err(JsError::new("start option out of range"));
         }
-        let d = ChooserConfig::default();
-        let cfg = ChooserConfig {
-            temperature: o(opts, 0, d.temperature),
-            commitment: o(opts, 1, d.commitment),
-            dwell_mu: o(opts, 2, d.dwell_mu),
-            dwell_tau: o(opts, 3, d.dwell_tau),
-            react_mu: o(opts, 4, d.react_mu),
-            react_tau: o(opts, 5, d.react_tau),
-            react_margin: o(opts, 6, d.react_margin),
-            sample: o(opts, 7, 1.0) != 0.0,
-            noise: o(opts, 8, 1.0) != 0.0,
-        };
         Ok(Chooser {
-            inner: Ch::new(names, cfg, seed, start),
+            inner: Ch::new(names, chooser_config(opts), seed, start),
             why: String::new(),
         })
     }
@@ -127,11 +131,14 @@ impl Chooser {
             None
         };
         let d = self.inner.update(now, utilities, &r, f);
+        Ok(self.pack(d))
+    }
+    fn pack(&mut self, d: Decision) -> Vec<f64> {
         self.why = d.why.clone();
         let (po, pa, pl) = d.pending.map_or((-1.0, f64::NAN, f64::NAN), |p| {
             (p.option as f64, p.at, p.latency)
         });
-        Ok(vec![
+        vec![
             d.current as f64,
             f64::from(u8::from(d.switched)),
             po,
@@ -143,7 +150,51 @@ impl Chooser {
             d.best_utility,
             d.probability,
             pl,
-        ])
+        ]
+    }
+    /// Replaces the settings; same layout as the constructor's `opts`.
+    pub fn configure(&mut self, opts: &[f64]) {
+        self.inner.cfg = chooser_config(opts);
+    }
+    /// `update` drawing from the caller's stream: `draw()` returns a number in [0, 1).
+    /// If `draw` throws, the chooser is left as it was and the error comes back.
+    #[wasm_bindgen(js_name = updateWith)]
+    pub fn update_with(
+        &mut self,
+        now: f64,
+        utilities: &[f64],
+        reactive: &[u8],
+        forced: i32,
+        draw: &Draw,
+    ) -> Result<Vec<f64>, JsValue> {
+        if utilities.len() != reactive.len() {
+            return Err(JsError::new("one reactive flag per utility").into());
+        }
+        if utilities.len() != self.inner.len() {
+            return Err(JsError::new("one utility per option").into());
+        }
+        let r: Vec<bool> = reactive.iter().map(|&x| x != 0).collect();
+        let f = usize::try_from(forced).ok();
+        let d = with_draw(&mut self.inner, draw, |c, g| {
+            c.update_with(now, utilities, &r, f, g)
+        })?;
+        Ok(self.pack(d))
+    }
+    /// `set` drawing the dwell from the caller's stream.
+    #[wasm_bindgen(js_name = setWith)]
+    pub fn set_with(&mut self, option: usize, now: f64, draw: &Draw) -> Result<(), JsValue> {
+        if option >= self.inner.len() {
+            return Err(JsError::new("option out of range").into());
+        }
+        with_draw(&mut self.inner, draw, |c, g| c.set_with(option, now, g))
+    }
+    /// Drops a pending switch.
+    pub fn cancel(&mut self) {
+        self.inner.cancel();
+    }
+    #[wasm_bindgen(setter, js_name = dwellUntil)]
+    pub fn set_dwell_until(&mut self, t: f64) {
+        self.inner.set_dwell_until(t);
     }
     #[wasm_bindgen(getter)]
     pub fn why(&self) -> String {
@@ -161,8 +212,12 @@ impl Chooser {
     pub fn is_done(&self) -> bool {
         self.inner.is_done()
     }
-    pub fn set(&mut self, option: usize, now: f64) {
+    pub fn set(&mut self, option: usize, now: f64) -> Result<(), JsError> {
+        if option >= self.inner.len() {
+            return Err(JsError::new("option out of range"));
+        }
         self.inner.set(option, now);
+        Ok(())
     }
     #[wasm_bindgen(getter, js_name = dwellUntil)]
     pub fn dwell_until(&self) -> f64 {
@@ -307,10 +362,10 @@ impl agent_rng::Rng for JsDraw<'_> {
 }
 
 /// Runs `f` on the machine with the host's stream; on a throw the machine is put back as it was.
-fn with_draw<T>(
-    s: &mut Sl,
+fn with_draw<S: Clone, T>(
+    s: &mut S,
     draw: &Draw,
-    f: impl FnOnce(&mut Sl, &mut JsDraw) -> T,
+    f: impl FnOnce(&mut S, &mut JsDraw) -> T,
 ) -> Result<T, JsValue> {
     let saved = s.clone();
     let mut d = JsDraw(draw, None);

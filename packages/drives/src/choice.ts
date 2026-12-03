@@ -63,7 +63,15 @@ export interface ChooserOptions<B extends string> {
   sample?: boolean;
   /** false removes latencies and draws a fixed dwell (the canned path) */
   noise?: boolean;
+  /** a factor on the latency mean, for a personality's reactivity (default 1) */
+  reactScale?: number;
 }
+
+/** The settings `Chooser.configure` replaces: the options without the stream and the option list. */
+export type ChooserConfig = Omit<ChooserOptions<string>, "rng" | "options" | "start">;
+
+const cfgArray = (o: ChooserConfig) =>
+  Float64Array.from([o.temperature, o.commitment, o.dwellMu, o.dwellTau, o.reactMu, o.reactTau, o.reactMargin, o.sample, o.noise, o.reactScale].map(opt));
 
 /** Softmax with commitment and reactive latencies; every decision has a why. */
 export class Chooser<B extends string> {
@@ -80,7 +88,7 @@ export class Chooser<B extends string> {
     if (start < 0) throw new Error(`${PKG}: start option ${String(o.start)} is not in the list`);
     this.inner = new w.Chooser(
       [...o.options],
-      Float64Array.from([o.temperature, o.commitment, o.dwellMu, o.dwellTau, o.reactMu, o.reactTau, o.reactMargin, o.sample, o.noise].map(opt)),
+      cfgArray(o),
       seedFrom(o.rng),
       start,
     );
@@ -106,8 +114,19 @@ export class Chooser<B extends string> {
     if (i === undefined) throw new Error(`${PKG}: no option named ${String(id)}`);
     return i;
   }
-  /** One update. Options missing from `utilities` score 0. */
-  update(now: number, utilities: Partial<Record<B, number>>, reactive: Iterable<B> = [], forced?: B): Decision<B> {
+  /** Replaces the settings; the stream, options and state stay. Settings left out go back to their defaults. */
+  configure(o: ChooserConfig): void {
+    this.inner.configure(cfgArray(o));
+  }
+  /** Switches now drawing the dwell from `rng`, a stream the host shares with its other systems. */
+  setWith(rng: Rng, id: B, now: number): void {
+    this.inner.setWith(this.need(id), now, rng);
+  }
+  /** Drops a pending switch; the current act holds. */
+  cancel(): void {
+    this.inner.cancel();
+  }
+  private load(utilities: Partial<Record<B, number>>, reactive: Iterable<B>, forced?: B): number {
     this.u.fill(0);
     this.r.fill(0);
     for (const [k, v] of Object.entries(utilities) as [B, number][]) {
@@ -115,7 +134,23 @@ export class Chooser<B extends string> {
       if (i !== undefined) this.u[i] = Number.isFinite(v) ? Math.max(0, v) : 0;
     }
     for (const k of reactive) this.r[this.need(k)] = 1;
-    const d = this.inner.update(now, this.u, this.r, forced === undefined ? -1 : this.need(forced));
+    return forced === undefined ? -1 : this.need(forced);
+  }
+  /** One update. Options missing from `utilities` score 0. */
+  update(now: number, utilities: Partial<Record<B, number>>, reactive: Iterable<B> = [], forced?: B): Decision<B> {
+    const f = this.load(utilities, reactive, forced);
+    return this.decode(this.inner.update(now, this.u, this.r, f));
+  }
+  /**
+   * `update` drawing from `rng` instead of the chooser's own stream, in the
+   * order the sample, the dwell, then the latency. If `rng` throws, the
+   * chooser is left as it was and the error is rethrown.
+   */
+  updateWith(rng: Rng, now: number, utilities: Partial<Record<B, number>>, reactive: Iterable<B> = [], forced?: B): Decision<B> {
+    const f = this.load(utilities, reactive, forced);
+    return this.decode(this.inner.updateWith(now, this.u, this.r, f, rng));
+  }
+  private decode(d: Float64Array): Decision<B> {
     const g = (i: number) => d[i] as number;
     const name = (i: number) => this.options[i] as B;
     return {
@@ -132,8 +167,12 @@ export class Chooser<B extends string> {
       utilities: Object.fromEntries(this.options.map((b, i) => [b, this.u[i] as number])) as Record<B, number>,
     };
   }
+  /** When the chooser samples again; setting it moves the next look. */
   get dwellUntil(): number {
     return this.inner.dwellUntil;
+  }
+  set dwellUntil(t: number) {
+    this.inner.dwellUntil = t;
   }
   setTemperature(t: number, commitment: number): void {
     this.inner.setTemperature(t, commitment);

@@ -4,6 +4,21 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### drives 0.1.7, agents-views 0.2.13, 2026-12-03
+
+- drives: Chooser takes a host's own random stream. updateWith(rng, ...)
+  and setWith(rng, id, now) draw from the stream given in the order the
+  sample, the dwell, then the latency; a throw from it reaches the
+  caller and leaves the chooser as it was. configure() replaces the
+  settings live, reactScale is a factor on the latency mean (a
+  personality's reactivity), cancel() drops a pending switch and
+  dwellUntil can be set.
+- yard: the sampled choice, its dwell and its reaction latencies are
+  the library's Chooser, stepped on the yard's stream. The yard keeps
+  its pending switch (it also carries a cue's go function and where
+  the head looks) and the canned argmax path, whose line is drawn
+  before its dwell. Step 3 of moving the yard onto the libraries.
+
 ### drives 0.1.6, agents-views 0.2.12, 2026-12-02
 
 - drives: Sleep takes a host's own random stream. lieDownWith(rng) and

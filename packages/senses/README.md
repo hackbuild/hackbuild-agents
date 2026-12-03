@@ -186,6 +186,6 @@ The attention, nose and hearing follow the public [dog-simulator legacy](https:/
 | `dist/wasm/senses_bg.wasm` | 46,483 bytes | 48,807 bytes |
 | `dist/senses.iife.js` (single file build) | 72,268 bytes | 75,881 bytes |
 
-Measured 2026-12-02 by `node tools/lint-packages.mjs` (gzip level 9) from the packed
+Measured 2026-12-03 by `node tools/lint-packages.mjs` (gzip level 9) from the packed
 tarball. Generated from `tools/size-budget.json`; CI fails when a file moves more than
 5 percent from its row.

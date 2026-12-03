@@ -369,6 +369,89 @@ describe("learner, sleep and memory", () => {
     expect(s.stageT).toBeGreaterThanOrEqual(0);
   });
 
+  it("the chooser draws from the host's stream: the sample, the dwell, then the latency", () => {
+    const host = (seed: number) => {
+      let a = seed >>> 0;
+      const f = () => {
+        f.n++;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      f.n = 0;
+      return f;
+    };
+    const opts = ["a", "b", "c"] as const;
+    const mk = () => new Chooser({ rng: seededRng(1), options: opts });
+    // a done act samples: one draw for the sample, three for the dwell, three for the latency
+    const c = mk();
+    const r = host(9);
+    c.markDone();
+    const d = c.updateWith(r, 0, { a: 0.1, b: 0.6, c: 0.2 });
+    expect(r.n).toBe(d.pending ? 7 : 4);
+    // the order: a scripted stream, each value used once; the dwell takes draws 2 to 4 and the latency 5 to 7
+    const seq = [0.05, 0.3, 0.6, 0.2, 0.7, 0.1, 0.9];
+    let at = 0;
+    const script = () => seq[at++] as number;
+    const exg = (mu: number, sigma: number, tau: number, u: number, v: number, w: number) =>
+      Math.max(0.02, mu + sigma * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) - tau * Math.log(1 - w));
+    const o = mk();
+    o.markDone();
+    const od = o.updateWith(script, 0, { a: 0.1, b: 0.6, c: 0.2 });
+    expect(at).toBe(7);
+    expect(od.reason).toBe("top");
+    expect(o.dwellUntil).toBeCloseTo(exg(5, 1, 7, 0.3, 0.6, 0.2), 12);
+    expect(od.pending?.latency).toBeCloseTo(exg(0.3 * 0.6, 0.06, 0.3 * 0.6, 0.7, 0.1, 0.9), 12);
+    // set draws only the dwell; noise off draws nothing and holds 6 s
+    const n0 = r.n;
+    c.setWith(r, "c", 1);
+    expect(r.n - n0).toBe(3);
+    c.configure({ noise: false });
+    c.setWith(r, "a", 2);
+    expect(r.n - n0).toBe(3);
+    expect(c.dwellUntil).toBe(8);
+    c.dwellUntil = 0.5;
+    expect(c.dwellUntil).toBe(0.5);
+    // the same host seed replays; a reactive switch draws only its latency
+    const run = (scale: number) => {
+      const k = mk();
+      k.configure({ reactScale: scale, reactTau: 0 });
+      const h = host(3);
+      const out = k.updateWith(h, 0, { a: 0.1, c: 0.9 }, ["c"]);
+      return { n: h.n, lat: out.pending?.latency, reason: out.reason };
+    };
+    const one = run(1);
+    expect(one).toEqual(run(1));
+    expect(one.n).toBe(3);
+    expect(one.reason).toBe("reactive");
+    // tail 0: the latency is mean plus sigma times one normal, so the scale halves the mean part (computed)
+    const half = run(0.5);
+    expect((one.lat as number) - 2 * (half.lat as number)).toBeCloseTo(-0.06 * (((one.lat as number) - 0.3) / 0.06), 9);
+    // cancel drops the pending switch: the act holds and the next update can decide again
+    const k = mk();
+    const h = host(4);
+    k.updateWith(h, 0, { a: 0.1, c: 0.9 }, ["c"]);
+    k.cancel();
+    expect(k.updateWith(h, 0.01, { a: 0.1, c: 0.9 }, ["c"]).reason).toBe("reactive");
+    expect(k.current).toBe("a");
+  });
+
+  it("a host stream that throws leaves the chooser as it was and usable", () => {
+    const c = new Chooser({ rng: seededRng(1), options: ["a", "b"] as const });
+    c.markDone();
+    const boom = () => {
+      throw new Error("no draw");
+    };
+    expect(() => c.updateWith(boom, 0, { a: 0.1, b: 0.9 })).toThrow("no draw");
+    expect(c.done).toBe(true);
+    expect(c.dwellUntil).toBe(0);
+    expect(() => c.setWith(boom, "b", 0)).toThrow("no draw");
+    expect(c.current).toBe("a");
+    const d = c.updateWith(seededRng(2), 0, { a: 0.1, b: 0.9 });
+    expect(d.reason === "top" || d.reason === "hold").toBe(true);
+  });
+
   it("a host stream that throws leaves the sleep as it was and usable", () => {
     const s = new Sleep({ rng: seededRng(3), pressure: 0.9 });
     const r = seededRng(4);
