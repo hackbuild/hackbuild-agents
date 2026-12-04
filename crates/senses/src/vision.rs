@@ -4,7 +4,7 @@
 //! that grows with the square root of time since the last sighting (Fiset
 //! 2003). Written for this library from the legacy `sense` and `memPos`.
 
-use crate::math::{Vec3, wrap_angle};
+use crate::math::Vec3;
 use agent_rng::{Rng, gauss};
 
 /// A species profile for geometric vision. The defaults are the legacy simulator's dog.
@@ -24,6 +24,9 @@ pub struct VisionProfile {
     pub forget_after: f64,
     /// metres of memory error per sqrt(minute)
     pub drift: f64,
+    /// the older range rule: `1 + speed` (speed capped at 3) times the
+    /// size range, with no motion threshold and no night loss
+    pub linear_motion: bool,
 }
 
 impl Default for VisionProfile {
@@ -36,6 +39,7 @@ impl Default for VisionProfile {
             night_floor: 0.35,
             forget_after: 240.0,
             drift: 0.25,
+            linear_motion: false,
         }
     }
 }
@@ -51,6 +55,8 @@ pub struct Sighting {
     pub hidden: bool,
     /// a fixed landmark (bowl, bed): remembered without drift
     pub fixed: bool,
+    /// salience added while visible, such as a detector's score
+    pub boost: f64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -86,7 +92,8 @@ impl Default for Percept {
 }
 
 /// Visibility of one object from an eye facing `facing_yaw` (0 is +Z) in
-/// daylight `light` (0 night, 1 day).
+/// daylight `light` (0 night, 1 day). Returns visible, distance and the
+/// absolute bearing off the facing.
 pub fn visible(
     p: &VisionProfile,
     eye: Vec3,
@@ -95,21 +102,30 @@ pub fn visible(
     light: f64,
 ) -> (bool, f64, f64) {
     let d = s.pos.sub(eye);
-    let dist = d.length();
-    let ang = wrap_angle(libm::atan2(d.x, d.z) - facing_yaw).abs();
+    let a = libm::atan2(d.x, d.z) - facing_yaw;
+    let ang = libm::atan2(libm::sin(a), libm::cos(a)).abs();
+    let (vis, dist) = visible_at(p, eye, ang, s, light);
+    (vis, dist, ang)
+}
+
+/// [`visible`] with the bearing supplied: hosts that must match their own
+/// trigonometry to the bit compute `ang` themselves.
+pub fn visible_at(p: &VisionProfile, eye: Vec3, ang: f64, s: &Sighting, light: f64) -> (bool, f64) {
+    let dist = s.pos.sub(eye).length();
     let speed = s.vel.length();
-    let range = s.size
-        * p.range_per_size
-        * if speed > p.motion_speed {
+    let gain = if p.linear_motion {
+        1.0 + speed.clamp(0.0, 3.0)
+    } else {
+        (if speed > p.motion_speed {
             p.motion_gain
         } else {
             1.0
-        }
-        * (p.night_floor + (1.0 - p.night_floor) * light);
+        }) * (p.night_floor + (1.0 - p.night_floor) * light)
+    };
+    let range = s.size * p.range_per_size * gain;
     (
         ang < p.half_fov && dist < range && !s.occluded && !s.hidden,
         dist,
-        ang,
     )
 }
 
@@ -127,6 +143,7 @@ impl PerceptMemory {
         }
     }
     /// Updates percept `id` from a sighting at time `t`.
+    #[allow(clippy::too_many_arguments)]
     pub fn sense<R: Rng + ?Sized>(
         &mut self,
         id: usize,
@@ -137,11 +154,43 @@ impl PerceptMemory {
         t: f64,
         rng: &mut R,
     ) -> &Percept {
+        let d = s.pos.sub(eye);
+        let a = libm::atan2(d.x, d.z) - facing_yaw;
+        let ang = libm::atan2(libm::sin(a), libm::cos(a)).abs();
+        let r: Result<&Percept, core::convert::Infallible> =
+            self.sense_at(id, eye, ang, s, light, t, &mut || Ok(gauss(rng)));
+        match r {
+            Ok(p) => p,
+        }
+    }
+    /// [`PerceptMemory::sense`] with the bearing `ang` supplied and the
+    /// memory error drawn from `normal`, two standard normal draws (x then
+    /// z) when an unseen percept first needs one. Draws happen before any
+    /// state changes, so an error from `normal` leaves the memory as it was.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sense_at<E>(
+        &mut self,
+        id: usize,
+        eye: Vec3,
+        ang: f64,
+        s: &Sighting,
+        light: f64,
+        t: f64,
+        normal: &mut dyn FnMut() -> Result<f64, E>,
+    ) -> Result<&Percept, E> {
+        let prof = self.profile;
+        let (vis, dist) = visible_at(&prof, eye, ang, s, light);
+        let prev = self.items.get(id).copied().unwrap_or_default();
+        let err = if !vis && prev.seen.is_some() && !s.fixed && prev.err.is_none() {
+            let ex = normal()?;
+            let ez = normal()?;
+            Some((ex, ez))
+        } else {
+            prev.err
+        };
         if self.items.len() <= id {
             self.items.resize(id + 1, Percept::default());
         }
-        let prof = self.profile;
-        let (vis, dist, ang) = visible(&prof, eye, facing_yaw, s, light);
         let p = &mut self.items[id];
         p.visible = vis;
         p.dist = dist;
@@ -152,11 +201,7 @@ impl PerceptMemory {
             p.vel = s.vel;
             p.err = None;
         } else if let (Some(seen), false) = (p.seen, s.fixed) {
-            if p.err.is_none() {
-                let ex = gauss(rng);
-                let ez = gauss(rng);
-                p.err = Some((ex, ez));
-            }
+            p.err = err;
             if t - seen > prof.forget_after {
                 p.seen = None;
                 p.err = None;
@@ -168,13 +213,32 @@ impl PerceptMemory {
         p.salience = if vis {
             ((s.size / dist.max(0.3)) * 2.0
                 + p.speed.clamp(0.0, 4.0) * 0.4
-                + if ang < 0.5 { 0.2 } else { 0.0 })
-            .clamp(0.0, 2.0)
+                + if ang < 0.5 { 0.2 } else { 0.0 }
+                + s.boost)
+                .clamp(0.0, 2.0)
         } else {
             0.0
         };
         p.confidence = if vis { 1.0 } else { novelty };
-        p
+        Ok(p)
+    }
+    /// Forgets where percept `id` was: unseen since forever, no drift error.
+    /// Its last readings stay until the next sense.
+    pub fn forget(&mut self, id: usize) {
+        if let Some(p) = self.items.get_mut(id) {
+            p.seen = None;
+            p.err = None;
+        }
+    }
+    /// Drops percept `id` entirely, as for an object that no longer exists.
+    pub fn remove(&mut self, id: usize) {
+        if let Some(p) = self.items.get_mut(id) {
+            *p = Percept::default();
+        }
+    }
+    /// The raw percept, seen or not.
+    pub fn raw(&self, id: usize) -> Option<&Percept> {
+        self.items.get(id)
     }
     pub fn get(&self, id: usize) -> Option<&Percept> {
         self.items.get(id).filter(|p| p.seen.is_some())

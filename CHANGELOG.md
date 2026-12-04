@@ -4,6 +4,23 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.11, agents-views 0.3.6, 2026-12-04
+
+- senses: PerceptMemory takes the bearing from JS (`atan2` of `sin`
+  and `cos`, as the yard wraps it), since Rust's atan2, sin and cos
+  differ from V8's in the last bit on 88, 819 and 676 of 50,000 inputs
+  (measured). `senseWith` draws the memory error from the host's normal
+  draws; a throw leaves the memory as it was. A sighting adds a
+  salience `boost`; `linearMotion` is the older range rule, `1 + speed`
+  times the size range; `forget` and `remove` drop a percept's memory
+  or all of it; a percept returns its last position and velocity. The
+  range multiplies size by range per size first, as the yard does.
+  The raw wasm `sense` export gives way to `senseAt`; the TS `sense`
+  is unchanged.
+- yard: percepts are the library's PerceptMemory on the yard's stream,
+  mirrored into the `percepts` object the rest of the yard reads.
+  Step 7e of moving the yard onto the libraries.
+
 ### senses 0.1.10, agents-views 0.3.5, 2026-12-04
 
 - senses: Sniffer splits into a clock on a host's stream (`clockWith`)

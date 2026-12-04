@@ -749,6 +749,24 @@ new PerceptMemory(o): PerceptMemory;
 
 #### Methods
 
+##### forget()
+
+```ts
+forget(id): void;
+```
+
+Forgets where percept `id` was: never seen, no drift error. Its other readings stay until the next sense.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `id` | `number` |
+
+###### Returns
+
+`void`
+
 ##### free()
 
 ```ts
@@ -787,6 +805,24 @@ recall(id, now):
 \}
   \| `null`
 
+##### remove()
+
+```ts
+remove(id): void;
+```
+
+Drops percept `id` entirely, as for an object that no longer exists.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `id` | `number` |
+
+###### Returns
+
+`void`
+
 ##### sense()
 
 ```ts
@@ -799,6 +835,9 @@ sense(
    t
 ): Percept;
 ```
+
+Updates percept `id` from a sighting at time `t`. The bearing off the
+facing is worked out here in JS, so a JS host gets its own trig to the bit.
 
 ###### Parameters
 
@@ -814,6 +853,58 @@ sense(
 ###### Returns
 
 [`Percept`](#percept)
+
+##### senseWith()
+
+```ts
+senseWith(
+   normal, 
+   id, 
+   eye, 
+   facingYaw, 
+   s, 
+   light, 
+   t
+): Percept;
+```
+
+[sense](#sense) with the memory error drawn from the caller's `normal`
+(a standard normal per call, x then z), for a host that shares one
+stream. A throw from `normal` leaves the memory as it was.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `normal` | () => `number` |
+| `id` | `number` |
+| `eye` | [`Vec3`](#vec3) |
+| `facingYaw` | `number` |
+| `s` | [`Sighting`](#sighting) |
+| `light` | `number` |
+| `t` | `number` |
+
+###### Returns
+
+[`Percept`](#percept)
+
+##### setLinearMotion()
+
+```ts
+setLinearMotion(on): void;
+```
+
+Uses the older range rule while `on`, as a host that switches it live does.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `on` | `boolean` |
+
+###### Returns
+
+`void`
 
 ***
 
@@ -1525,14 +1616,16 @@ What [PerceptMemory.sense](#sense) returns for one object.
 
 #### Properties
 
-| Property | Type |
-| ------ | ------ |
-| <a id="property-confidence"></a> `confidence` | `number` |
-| <a id="property-dist-1"></a> `dist` | `number` |
-| <a id="property-salience"></a> `salience` | `number` |
-| <a id="property-seen"></a> `seen` | `number` \| `null` |
-| <a id="property-speed"></a> `speed` | `number` |
-| <a id="property-visible"></a> `visible` | `boolean` |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="property-confidence"></a> `confidence` | `number` | - |
+| <a id="property-dist-1"></a> `dist` | `number` | - |
+| <a id="property-pos"></a> `pos` | [`Vec3`](#vec3) | where and how fast it was at the last sighting |
+| <a id="property-salience"></a> `salience` | `number` | - |
+| <a id="property-seen"></a> `seen` | `number` \| `null` | - |
+| <a id="property-speed"></a> `speed` | `number` | - |
+| <a id="property-vel"></a> `vel` | [`Vec3`](#vec3) | - |
+| <a id="property-visible"></a> `visible` | `boolean` | - |
 
 ***
 
@@ -1567,14 +1660,15 @@ What the caller knows of one object this frame; occlusion is answered by the cal
 
 #### Properties
 
-| Property | Type |
-| ------ | ------ |
-| <a id="property-fixed"></a> `fixed?` | `boolean` |
-| <a id="property-hidden"></a> `hidden?` | `boolean` |
-| <a id="property-occluded"></a> `occluded?` | `boolean` |
-| <a id="property-pos"></a> `pos` | [`Vec3`](#vec3) |
-| <a id="property-size-2"></a> `size` | `number` |
-| <a id="property-vel"></a> `vel?` | [`Vec3`](#vec3) |
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="property-boost"></a> `boost?` | `number` | salience added while visible, such as a detector's score |
+| <a id="property-fixed"></a> `fixed?` | `boolean` | - |
+| <a id="property-hidden"></a> `hidden?` | `boolean` | - |
+| <a id="property-occluded"></a> `occluded?` | `boolean` | - |
+| <a id="property-pos-1"></a> `pos` | [`Vec3`](#vec3) | - |
+| <a id="property-size-2"></a> `size` | `number` | - |
+| <a id="property-vel-1"></a> `vel?` | [`Vec3`](#vec3) | - |
 
 ***
 
@@ -1608,6 +1702,7 @@ Options of [PerceptMemory](#perceptmemory); only `rng` is required.
 | <a id="property-drift"></a> `drift?` | `number` | metres of memory error per square root of a minute unseen (default 0.25) |
 | <a id="property-forgetafter"></a> `forgetAfter?` | `number` | a remembered percept is forgotten after this many seconds unseen (default 240) |
 | <a id="property-halffov"></a> `halfFov?` | `number` | half the horizontal field of view in rad (default 2.09, a 240 degree field) |
+| <a id="property-linearmotion"></a> `linearMotion?` | `boolean` | the older range rule: `1 + speed` (capped at 3) times the size range, no night loss (default false) |
 | <a id="property-motiongain"></a> `motionGain?` | `number` | a moving object is seen this many times further (default 1.5) |
 | <a id="property-motionspeed"></a> `motionSpeed?` | `number` | above this speed an object counts as moving, m/s (default 0.2) |
 | <a id="property-nightfloor"></a> `nightFloor?` | `number` | share of the range left at full night, 0 to 1 (default 0.35) |

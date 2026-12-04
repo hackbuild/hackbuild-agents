@@ -152,7 +152,7 @@ Object.assign(brain, {
       this.search = (this.search || 0) + dt;
       if (this.search > this.lbAt && this.search < this.lbAt + 1.5) { lookAt(humHead(V3())); this.lookBackT = now; }
       else { dog.head.tYaw = Math.sin(now * 2.2) * 1.1; dog.head.tPitch = 0.3; }
-      if (this.search > Math.max(4, Math.min(this.lbAt + 3, 12))) { pv.seen = -1e9; this.search = 0; } return; } }
+      if (this.search > Math.max(4, Math.min(this.lbAt + 3, 12))) { forgetPercept(pv); this.search = 0; } return; } }
     if (!target) { motor.mode = 'turn'; motor.turnRate = 1.6; dog.head.tYaw = Math.sin(now * 2) * 0.9; return; }
     this.search = 0;
     const dd = dist2(dog.pos, target);

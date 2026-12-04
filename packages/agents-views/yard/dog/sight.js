@@ -106,41 +106,44 @@ function occluded(a, b) {
   for (let s = 0.15; s < 0.95; s += 0.12) { const x = a.x + dx * s, z = a.z + dz * s, y = lerp(a.y, b.y, s); if (y < H(x, z) + 0.02) return true; }
   return false;
 }
+// the percept memory is the senses library's (Fiset 2003 drift); this object mirrors it for the
+// rest of the yard, which reads percepts.ball.vis and the like. Ids are small integers in first seen order
+let PMEM = null;
+const pmem = () => PMEM || (PMEM = new HSENSE.PerceptMemory({ rng: () => 0.5 }));
+ENV.dispose(() => PMEM && PMEM.free());
+const percIds = new Map();
+const percId = k => { let i = percIds.get(k); if (i === undefined) percIds.set(k, i = percIds.size); return i; };
+const normal = () => ORG.gauss();
 function sense(t) {
   if (!dog.ready) return;
   const eye = headWorld(dog.eyeL, tmpV[0]).clone(), f = headForward(tmpV[1]).clone();
-  const fh = Math.atan2(f.x, f.z);
+  const fh = Math.atan2(f.x, f.z), org = ON('L.organic'), M = pmem();
+  M.setLinearMotion(!org);
+  const light = org && ON('L.day') ? CLOCK.light : 1;
+  const asleep = brain.cur === 'sleep' && dog.posture.down > 0.7 && (!ON('L.sleep') || brain.stage === 'nrem' || brain.stage === 'rem');
   for (const o of OBJ()) {
-    const d = o.p.clone().sub(eye), dist = d.length();
-    const ang = Math.abs(wrapA(Math.atan2(d.x, d.z) - fh));
-    const speed = o.v.length();
-    // moving things are seen from about 1.5 times further (Miller, VIN); everything less far at night
-    const range = (o.size * 120) * (ON('L.organic') ? (speed > 0.2 ? 1.5 : 1) * (ON('L.day') ? 0.35 + 0.65 * CLOCK.light : 1) : 1 + clamp(speed, 0, 3));
-    let vis = ang < 2.09 && dist < range && !occluded(eye, o.p);
-    if (o.obj && o.obj.held) vis = false;
-    if (o.id === 'ball' && ball.held) vis = false;
-    if (brain.cur === 'sleep' && dog.posture.down > 0.7 && (!ON('L.sleep') || brain.stage === 'nrem' || brain.stage === 'rem')) vis = false;
     const p = percepts[o.id] || (percepts[o.id] = { id: o.id, seen: -1e9, pos: V3(), vis: false, sal: 0, kind: o.kind || o.id, net: 0 });
     p.frame = t;
+    const hidden = !!(o.obj && o.obj.held) || (o.id === 'ball' && ball.held) || asleep;
+    const r = M.senseWith(normal, percId(o.id), eye, fh, { pos: o.p, vel: o.v, size: o.size, occluded: !hidden && occluded(eye, o.p), hidden, fixed: !org || o.id === 'bowl' || o.id === 'bed', boost: p.net * 0.3 }, light, t);
     // read only tap: a sense event when something comes into view after 3 s out of it
-    if (vis && !p.vis && t - p.seen > 3) p.ev = EV.emit({ agent: 'dog', kind: 'sense', sense: 'eye', text: (p.seen > -1e8 ? 'saw ' : 'first saw ') + (o.id === 'you' ? 'moheeb' : o.id.replace(/\d+$/, '')) + ' at ' + dist.toFixed(1) + ' m' });
-    p.vis = vis; p.obj = o.obj; p.dist = dist; p.speed = speed;
-    if (vis) { p.seen = t; p.pos.copy(o.p); p.vel = o.v.clone(); }
-    if (!vis && p.seen > -1e8 && !['bowl', 'bed'].includes(p.id) && ON('L.organic')) { if (!p.err) p.err = V3(ORG.gauss(), 0, ORG.gauss()); if (t - p.seen > 240) { p.seen = -1e9; p.err = null; } } else if (vis) p.err = null;
-    const novelty = clamp(1 - (t - p.seen) / 30, 0, 1);
-    p.sal = vis ? clamp((o.size / Math.max(dist, 0.3)) * 2 + clamp(speed, 0, 4) * 0.4 + (ang < 0.5 ? 0.2 : 0) + p.net * 0.3, 0, 2) : 0;
-    p.conf = vis ? 1 : novelty;
+    if (r.visible && !p.vis && t - p.seen > 3) p.ev = EV.emit({ agent: 'dog', kind: 'sense', sense: 'eye', text: (p.seen > -1e8 ? 'saw ' : 'first saw ') + (o.id === 'you' ? 'moheeb' : o.id.replace(/\d+$/, '')) + ' at ' + r.dist.toFixed(1) + ' m' });
+    p.vis = r.visible; p.obj = o.obj; p.dist = r.dist; p.speed = r.speed;
+    if (r.visible) { p.pos.set(r.pos.x, r.pos.y, r.pos.z); p.vel = V3(r.vel.x, r.vel.y, r.vel.z); }
+    p.seen = r.seen ?? -1e9; p.sal = r.salience; p.conf = r.confidence;
     p.net = Math.max(0, p.net - 0.02);
   }
-  // a treat that is gone takes its looming track with it; a new treat may reuse the id
-  for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) { delete percepts[k]; if (LOOM && loomIds.has(k)) LOOM.forget(loomIds.get(k)); }
+  // a treat that is gone takes its looming track and percept with it; a new treat may reuse the id
+  for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) { delete percepts[k]; M.remove(percId(k)); if (LOOM && loomIds.has(k)) LOOM.forget(loomIds.get(k)); }
   // the human out the gate is no longer in view. A hidden squirrel keeps its last sighting: the dog
   // watches where it went, and the scenario goldens were recorded on that (applying this to every
   // percept changed scent-trail, stroll-squirrel and both phone nudges, measured)
   { const p = percepts.you; if (p && p.frame !== t && p.vis) { p.vis = false; p.sal = 0; } }
 }
+// a percept the dog gives up on: never seen, no remembered spot
+function forgetPercept(p) { p.seen = -1e9; pmem().forget(percId(p.id)); }
 // remembered position: errors grow with time but stay near the target (Fiset 2003)
-function memPos(p) { const age = Math.max(0, now - p.seen); return p.err ? p.pos.clone().addScaledVector(p.err, 0.25 * Math.sqrt(age / 60)) : p.pos.clone(); }
+function memPos(p) { const r = pmem().recall(percId(p.id), now); return r ? V3(r.pos.x, r.pos.y, r.pos.z) : p.pos.clone(); }
 // sound events
 const sounds = [];
 let hearLevel = 0;

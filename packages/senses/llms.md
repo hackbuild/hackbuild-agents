@@ -229,9 +229,11 @@ One odour source for a step of OdourField.
 interface Percept {
   confidence: number;
   dist: number;
+  pos: Vec3;
   salience: number;
   seen: number | null;
   speed: number;
+  vel: Vec3;
   visible: boolean;
 }
 ```
@@ -242,9 +244,13 @@ What PerceptMemory.sense returns for one object.
 class PerceptMemory {
   constructor(o: VisionOptions);
   readonly inner: PerceptMemory;
+  forget(id: number): void;
   free(): void;
   recall(id: number, now: number): { confidence: number; pos: Vec3 } | null;
+  remove(id: number): void;
   sense(id: number, eye: Vec3, facingYaw: number, s: Sighting, light: number, t: number): Percept;
+  senseWith(normal: () => number, id: number, eye: Vec3, facingYaw: number, s: Sighting, light: number, t: number): Percept;
+  setLinearMotion(on: boolean): void;
 }
 ```
 
@@ -309,6 +315,7 @@ A 32 bit seed drawn from an injected Rng; how a wasm object is seeded.
 
 ```ts
 interface Sighting {
+  boost?: number;
   fixed?: boolean;
   hidden?: boolean;
   occluded?: boolean;
@@ -392,6 +399,7 @@ interface VisionOptions {
   drift?: number;
   forgetAfter?: number;
   halfFov?: number;
+  linearMotion?: boolean;
   motionGain?: number;
   motionSpeed?: number;
   nightFloor?: number;

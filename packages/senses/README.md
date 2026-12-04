@@ -2,7 +2,7 @@
 
 Perception for simulated animals: saliency, looming, an odour plume and scent tracking, hearing error, field of view vision and an occupancy grid from eye depth, on a Rust core in wasm.
 
-[![npm](https://img.shields.io/npm/v/@hackbuild/senses)](https://www.npmjs.com/package/@hackbuild/senses) [![licence MIT](https://img.shields.io/badge/licence-MIT-blue)](../../LICENSE) ![gzip 80.9 kB measured](https://img.shields.io/badge/gzip-80.9%20kB-blue) ![types included](https://img.shields.io/badge/types-included-blue)
+[![npm](https://img.shields.io/npm/v/@hackbuild/senses)](https://www.npmjs.com/package/@hackbuild/senses) [![licence MIT](https://img.shields.io/badge/licence-MIT-blue)](../../LICENSE) ![gzip 81.3 kB measured](https://img.shields.io/badge/gzip-81.3%20kB-blue) ![types included](https://img.shields.io/badge/types-included-blue)
 
 ## What it does
 
@@ -79,7 +79,7 @@ Saliency and the grid take a `CameraArray`: position, right, up and back vectors
 
 ### vision, memory and hearing
 
-`PerceptMemory.sense(id, eye, yaw, sighting, light, t)` answers whether an object is visible from the field of view, its size, motion and the daylight; occlusion is yours to answer in `sighting.occluded`. `recall(id, now)` gives the remembered position with an error that grows with the square root of its age. `localizeSound` adds per animal azimuth error and front back confusion. `Looming.observe(id, size, dist, now)` returns tau when an object grows fast enough to startle, with a refractory window.
+`PerceptMemory.sense(id, eye, yaw, sighting, light, t)` answers whether an object is visible from the field of view, its size, motion and the daylight; occlusion is yours to answer in `sighting.occluded`. `recall(id, now)` gives the remembered position with an error that grows with the square root of its age. `senseWith(normal, ...)` draws that error from your own normal draws, and the bearing off the facing is worked out in JS, so a JS host matches its own trig to the bit. `localizeSound` adds per animal azimuth error and front back confusion. `Looming.observe(id, size, dist, now)` returns tau when an object grows fast enough to startle, with a refractory window.
 
 ### the eye and the grid
 
@@ -182,9 +182,9 @@ The attention, nose and hearing follow the public [dog-simulator legacy](https:/
 
 | file | gzip (measured) | ceiling |
 |---|---|---|
-| `dist/index.js` (main entry, imports external) | 80,861 bytes | 84,904 bytes |
-| `dist/wasm/senses_bg.wasm` | 51,543 bytes | 54,120 bytes |
-| `dist/senses.iife.js` (single file build) | 80,998 bytes | 85,047 bytes |
+| `dist/index.js` (main entry, imports external) | 81,304 bytes | 85,369 bytes |
+| `dist/wasm/senses_bg.wasm` | 51,101 bytes | 53,656 bytes |
+| `dist/senses.iife.js` (single file build) | 81,459 bytes | 85,531 bytes |
 
 Measured 2026-12-04 by `node tools/lint-packages.mjs` (gzip level 9) from the packed
 tarball. Generated from `tools/size-budget.json`; CI fails when a file moves more than

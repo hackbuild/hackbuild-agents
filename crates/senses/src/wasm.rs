@@ -214,7 +214,8 @@ impl Loom {
     }
 }
 
-/// A JS function that returns a uniform number in [0, 1): the host's own stream.
+/// A JS function that returns the host's next draw: a uniform number in
+/// [0, 1), or a standard normal where the method says so (`senseAt`).
 #[wasm_bindgen]
 extern "C" {
     pub type Draw;
@@ -539,7 +540,7 @@ pub struct PerceptMemory {
 
 #[wasm_bindgen]
 impl PerceptMemory {
-    /// `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift.
+    /// `opts`: half fov, range per size, motion gain, motion speed, night floor, forget after, drift, linear motion.
     #[wasm_bindgen(constructor)]
     pub fn new(opts: &[f64], seed: u32) -> PerceptMemory {
         let d = VisionProfile::default();
@@ -552,25 +553,33 @@ impl PerceptMemory {
             night_floor: o(4, d.night_floor),
             forget_after: o(5, d.forget_after),
             drift: o(6, d.drift),
+            linear_motion: o(7, 0.0) != 0.0,
         };
         PerceptMemory {
             mem: Mem::new(p),
             rng: Mulberry32::new(seed),
         }
     }
-    /// `eye`: x y z; `obj`: px py pz vx vy vz size occluded hidden fixed.
-    /// Returns `[visible, seen (NaN if none), salience, confidence, dist, speed]`.
-    pub fn sense(
+    /// `eye`: x y z; `ang`: the absolute bearing off the facing, computed
+    /// by the host; `obj`: px py pz vx vy vz size occluded hidden fixed
+    /// boost. `normal` gives the memory error, a standard normal draw per
+    /// call, or is undefined for the memory's own stream. Returns
+    /// `[visible, seen (NaN if none), salience, confidence, dist, speed,
+    /// px, py, pz, vx, vy, vz]`. A throw from `normal` leaves the memory as it was.
+    #[wasm_bindgen(js_name = senseAt)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn sense_at(
         &mut self,
         id: usize,
         eye: &[f64],
-        yaw: f64,
+        ang: f64,
         obj: &[f64],
         light: f64,
         t: f64,
-    ) -> Result<Vec<f64>, JsError> {
-        if eye.len() < 3 || obj.len() < 10 {
-            return Err(JsError::new("eye needs 3 numbers and obj 10"));
+        normal: Option<Draw>,
+    ) -> Result<Vec<f64>, JsValue> {
+        if eye.len() < 3 || obj.len() < 11 {
+            return Err(JsError::new("eye needs 3 numbers and obj 11").into());
         }
         let s = Sighting {
             pos: Vec3::new(obj[0], obj[1], obj[2]),
@@ -579,16 +588,22 @@ impl PerceptMemory {
             occluded: obj[7] != 0.0,
             hidden: obj[8] != 0.0,
             fixed: obj[9] != 0.0,
+            boost: obj[10],
         };
-        let p = self.mem.sense(
-            id,
-            Vec3::new(eye[0], eye[1], eye[2]),
-            yaw,
-            &s,
-            light,
-            t,
-            &mut self.rng,
-        );
+        let eye = Vec3::new(eye[0], eye[1], eye[2]);
+        let rng = &mut self.rng;
+        let p = match &normal {
+            Some(d) => self.mem.sense_at(id, eye, ang, &s, light, t, &mut || {
+                d.call_with(&JsValue::UNDEFINED)
+            })?,
+            None => {
+                let r: Result<_, JsValue> =
+                    self.mem.sense_at(id, eye, ang, &s, light, t, &mut || {
+                        Ok(agent_rng::gauss(rng))
+                    });
+                r?
+            }
+        };
         Ok(vec![
             f64::from(u8::from(p.visible)),
             p.seen.unwrap_or(f64::NAN),
@@ -596,7 +611,26 @@ impl PerceptMemory {
             p.confidence,
             p.dist,
             p.speed,
+            p.pos.x,
+            p.pos.y,
+            p.pos.z,
+            p.vel.x,
+            p.vel.y,
+            p.vel.z,
         ])
+    }
+    /// Uses the older range rule, `1 + speed` times the size range, while `on`.
+    #[wasm_bindgen(js_name = setLinearMotion)]
+    pub fn set_linear_motion(&mut self, on: bool) {
+        self.mem.profile.linear_motion = on;
+    }
+    /// Forgets where percept `id` was; its last readings stay until the next sense.
+    pub fn forget(&mut self, id: usize) {
+        self.mem.forget(id);
+    }
+    /// Drops percept `id` entirely.
+    pub fn remove(&mut self, id: usize) {
+        self.mem.remove(id);
     }
     /// `[x, y, z, confidence]` or empty.
     pub fn recall(&self, id: usize, now: f64) -> Vec<f64> {
