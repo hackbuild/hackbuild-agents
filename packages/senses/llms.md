@@ -40,7 +40,7 @@ A camera as 16 numbers: position, right, up, back (the columns of three's matrix
 function cameraLook(pos: Vec3, yaw: number, pitch: number, fov: number, aspect: number, near?: number, far?: number): CameraArray
 ```
 
-A camera at a point looking along yaw (0 is +Z) and pitch (up positive).
+A camera at a point looking along yaw (0 is +Z) and pitch (up positive), both radians; `fov` is the vertical field of view in degrees, as three's camera holds it.
 
 ```ts
 interface Fixation {
@@ -265,6 +265,7 @@ class Saliency {
   inhibit(dir: Vec3, until: number): void;
   map(): Float32Array;
   ready(now: number): boolean;
+  setGain(gain: number): void;
   shift(now: number, camera: CameraArray, objects: Vec3[], arousal: number): Fixation | null;
   update(frame: Uint8Array<ArrayBufferLike> | Uint8ClampedArray<ArrayBufferLike>, width: number, height: number, now: number, camera: CameraArray): Float32Array;
   winner(): { index: number; value: number } | null;

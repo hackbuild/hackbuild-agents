@@ -4,6 +4,20 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.7, agents-views 0.3.2, 2026-12-03
+
+- senses: Saliency takes its gain live (`setGain`); `cameraLook` says
+  its field of view is vertical, in degrees.
+- yard: the attention map is the library's Saliency, given the eye
+  frame, the eye camera's own basis (roll included), the top down bias
+  and the inhibition of return; the yard keeps the fixation shift, so
+  its draws do not move. Measured first beside the yard on every eye
+  frame: the bottom up maps equal to the bit and every winner the same
+  with bias and inhibition, 1,706 of 1,706 updates. A new scenario,
+  attention, recorded on 0.3.1, probes the fixation and the winning
+  cell; all 77 runs match with probes checked, and a gain of 0.9 differs
+  in attention. Step 7b of moving the yard onto the libraries.
+
 ### senses 0.1.6, agents-views 0.3.1, 2026-12-03
 
 - senses: Looming takes its startle threshold live (`setTau`), for a

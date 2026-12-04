@@ -903,6 +903,24 @@ ready(now): boolean;
 
 `boolean`
 
+##### setGain()
+
+```ts
+setGain(gain): void;
+```
+
+Sets the gain on the summed channels, as a host that tunes it live does.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `gain` | `number` |
+
+###### Returns
+
+`void`
+
 ##### shift()
 
 ```ts
@@ -1534,7 +1552,7 @@ function cameraLook(
 ): CameraArray;
 ```
 
-A camera at a point looking along yaw (0 is +Z) and pitch (up positive).
+A camera at a point looking along yaw (0 is +Z) and pitch (up positive), both radians; `fov` is the vertical field of view in degrees, as three's camera holds it.
 
 #### Parameters
 
