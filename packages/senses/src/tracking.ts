@@ -13,7 +13,11 @@ import { OdourField, Sniffer } from "./smell.js";
 export type TrackMode = "decide" | "trail" | "surge" | "cast";
 const MODES: TrackMode[] = ["decide", "trail", "surge", "cast"];
 
-/** One tracker step: the mode, the waypoint to walk to, its speed and stop distance. */
+/**
+ * One tracker step: the mode after it, the waypoint to walk to this step, its speed and stop distance. When a
+ * decision ends, the step still walks to the deciding waypoint at the deciding speed; the new mode makes its
+ * own waypoint next step.
+ */
 export interface TrackStep {
   mode: TrackMode;
   waypoint: { x: number; z: number } | null;
@@ -23,6 +27,11 @@ export interface TrackStep {
   changed: boolean;
 }
 
+function trackStep(r: Float64Array): TrackStep {
+  const g = (i: number) => r[i] as number;
+  return { mode: MODES[g(0)] as TrackMode, waypoint: g(1) ? { x: g(2), z: g(3) } : null, speed: g(4), stopDist: g(5), done: g(6) === 1, changed: g(7) === 1 };
+}
+
 /** Scent tracking: decide over a ground trail, follow it, surge upwind on whiffs, cast crosswind on a loss. */
 export class Tracker {
   readonly inner: w.Tracker;
@@ -30,10 +39,21 @@ export class Tracker {
     assertReady(PKG);
     this.inner = new w.Tracker(seedFrom(o.rng));
   }
+  /** One step; the ground scent is read at `pos`. */
   step(field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: { x: number; z: number }, heading: number, arrived: boolean): TrackStep {
-    const r = this.inner.step(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived);
-    const g = (i: number) => r[i] as number;
-    return { mode: MODES[g(0)] as TrackMode, waypoint: g(1) ? { x: g(2), z: g(3) } : null, speed: g(4), stopDist: g(5), done: g(6) === 1, changed: g(7) === 1 };
+    return trackStep(this.inner.step(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived));
+  }
+  /** Starts a new search, casting, its first side drawn from `rng` (one draw). */
+  startWith(rng: Rng): void {
+    this.inner.startWith(rng);
+  }
+  /**
+   * `step` drawing from `rng`, with the host's own ground readings: `ground.find` to start deciding over a
+   * trail (above 0.08), `ground.keep` to keep following one (0.03 and up). While deciding a waypoint draws
+   * two numbers and the decision time three. A throw from `rng` leaves the tracker as it was.
+   */
+  stepWith(rng: Rng, field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: { x: number; z: number }, heading: number, arrived: boolean, ground: { find: number; keep: number }): TrackStep {
+    return trackStep(this.inner.stepWith(field.inner, sniffer.inner, dt, now, pos.x, pos.z, heading, arrived, ground.find, ground.keep, rng));
   }
   /** Replaces the waypoint, for a caller that keeps it out of obstacles. */
   setWaypoint(x: number, z: number): void {

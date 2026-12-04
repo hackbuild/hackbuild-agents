@@ -152,22 +152,29 @@ function scentAt(x, z) {
   for (const sc of scentSrc) add(sc.x, sc.z, sc.s * Math.exp(-(now - sc.t) / 40), 0.8 + (now - sc.t) * 0.03);
   return s;
 }
-// sniff clock: bouts of 4 to 7 Hz sniffs; each sniff samples both nostrils, a little apart
-const sniff = { boutT: 0, inBout: 0, ph: 0, last: 0, cL: 0, cR: 0, c: 0, mean: 0.01, whiffT: -99, sndT: 0 };
+// sniff clock: bouts of 4 to 7 Hz sniffs; each sniff samples both nostrils, a little apart. The clock and the
+// whiff test are @hackbuild/senses Sniffer on the yard's stream; the yard reads its own scent for each nostril
+// (the plume, or the old fixed plume when L.plume is off). sniff mirrors the Sniffer for the panels.
+const SNIFF = new HSENSE.Sniffer({ rng: () => 0.5 });
+ENV.dispose(() => SNIFF.free());
+const sniff = { inBout: 0, cL: 0, cR: 0, c: 0, mean: 0.01, whiffT: -99, sndT: 0 };
+const sniffSync = () => { const t = SNIFF.state(); sniff.inBout = t.inBout; sniff.cL = t.left; sniff.cR = t.right; sniff.c = t.conc; sniff.mean = t.mean; sniff.whiffT = t.whiffT; };
 function sniffTick(dt, active) {
   if (!dog.ready) return false;
-  if (!active) { sniff.inBout = 0; return false; }
-  if (sniff.inBout <= 0) { sniff.boutT -= dt; if (sniff.boutT <= 0) { sniff.inBout = rnd(0.3, 0.9); sniff.boutT = ORG.poisson(TV('Se.boutHz')); } return false; }
-  sniff.inBout -= dt; sniff.ph += dt * TV('Se.sniffHz'); if (sniff.ph < 1) return false; sniff.ph -= 1;
+  SNIFF.setRates(TV('Se.sniffHz'), TV('Se.boutHz'));
+  const due = SNIFF.clockWith(RNG, dt, active); sniffSync();
+  if (!due) return false;
   const n = headWorld(dog.noseL, tmpV[0]), side = V3(Math.cos(dog.yaw + dog.head.yaw), 0, -Math.sin(dog.yaw + dog.head.yaw)).multiplyScalar(0.03);
-  sniff.cL = scentAt(n.x + side.x, n.z + side.z); sniff.cR = scentAt(n.x - side.x, n.z - side.z); sniff.c = (sniff.cL + sniff.cR) / 2;
-  sniff.mean += (sniff.c - sniff.mean) * 0.15;
-  if (sniff.c > Math.max(0.03, sniff.mean * 1.4)) { if (now - sniff.whiffT > 3) brain.evScent = EV.emit({ agent: 'dog', kind: 'sense', sense: 'nose', text: 'caught a whiff, ' + sniff.c.toFixed(3) + (sniff.cL > sniff.cR ? ', stronger left' : ', stronger right') }); sniff.whiffT = now; }
+  const lastWhiff = sniff.whiffT;
+  const whiff = SNIFF.take(now, scentAt(n.x + side.x, n.z + side.z), scentAt(n.x - side.x, n.z - side.z)); sniffSync();
+  if (whiff && now - lastWhiff > 3) brain.evScent = EV.emit({ agent: 'dog', kind: 'sense', sense: 'nose', text: 'caught a whiff, ' + sniff.c.toFixed(3) + (sniff.cL > sniff.cR ? ', stronger left' : ', stronger right') });
   if (now - sniff.sndT > 0.12) { sniff.sndT = now; sniffSound(n); }
   return true;
 }
 function sniffSound(p) { const a = audio(); if (!a) return; const t = a.currentTime, nz = a.createBufferSource(), buf = a.createBuffer(1, a.sampleRate * 0.05, a.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / d.length); nz.buffer = buf; const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 2500; const g = a.createGain(); g.gain.value = 0.025 * distGain(p); nz.connect(f); f.connect(g); g.connect(a.destination); nz.start(t); }
 // tracking: surge upwind on a whiff, cast crosswind with widening zigzags on a loss
+const TRACK = new HSENSE.Tracker({ rng: () => 0.5 });
+ENV.dispose(() => TRACK.free());
 function sniffRun(B, dt) {
   const P = dog.postureT;
   if (!ON('L.plume')) {
@@ -181,40 +188,40 @@ function sniffRun(B, dt) {
     if (B.t > 14) B.done = true;
     return;
   }
-  const S = B.sn || (B.sn = { mode: 'cast', side: RNG() < 0.5 ? 1 : -1, amp: 0.8, wp: null, t: 0 });
-  const up = V3(-wind.v.x, 0, -wind.v.z); if (up.lengthSq() < 1e-4) up.set(Math.sin(dog.yaw), 0, Math.cos(dog.yaw)); up.normalize();
-  const cross = V3(-up.z, 0, up.x), lr = sniff.cL - sniff.cR, gnd = smellAt(groundConc, TGS / TG);
-  S.t += dt;
-  // ground trail: a deciding phase of 3 to 5 s at half speed over a few footprints, then follow toward the fresher end (Thesen 1993, Hepper and Wells 2005)
-  if (gnd > 0.08 && S.mode !== 'decide' && S.mode !== 'trail' && (!S.trailDone || now - S.trailDone > 15)) { S.mode = 'decide'; S.dEnd = now + ORG.exg(3.2, 0.5, 1); S.wp = null; }
-  if (S.mode === 'decide') {
-    motor.mode = 'goto'; if (!S.wp || motor.done) { S.wp = dog.pos.clone().add(V3(rnd(-0.4, 0.4), 0, rnd(-0.4, 0.4))); motor.done = false; } motor.target.copy(S.wp); motor.speed = 0.4; motor.stopDist = 0.15;
+  // the search is @hackbuild/senses Tracker on the yard's stream: decide over a ground trail for 3 to 5 s, follow it
+  // toward the fresher end (Thesen 1993, Hepper and Wells 2005), surge upwind on a whiff, cast crosswind on a loss.
+  // B.sn mirrors its mode for the panels; the yard keeps waypoints out of things and moves the head.
+  if (!B.sn) { B.sn = { mode: 'cast', wp: null }; TRACK.startWith(RNG); }
+  const S = B.sn, prev = S.mode;
+  const lr = sniff.cL - sniff.cR, gnd = smellAt(groundConc, TGS / TG);
+  const st = TRACK.stepWith(RNG, ODOUR, SNIFF, dt, now, { x: dog.pos.x, z: dog.pos.z }, dog.yaw, motor.done, { find: gnd, keep: smellAt(groundConc) });
+  S.mode = st.mode;
+  const fresh = st.waypoint && (!S.wp || st.waypoint.x !== S.wp.x || st.waypoint.z !== S.wp.z);
+  if (st.mode === 'decide' || prev === 'decide') {
+    if (fresh) motor.done = false;
+    S.wp = st.mode === 'decide' ? st.waypoint : null;
+    motor.mode = 'goto'; motor.target.set(st.waypoint.x, 0, st.waypoint.z); motor.speed = st.speed; motor.stopDist = st.stopDist;
     dog.head.tPitch = 1.0 - dog.bodyPitch + (NG.active ? 0.3 : 0); dog.head.tYaw = Math.sin(now * 3) * 0.35;
-    if (now > S.dEnd) { S.tdir = trailDir(dog.pos, null); S.mode = S.tdir ? 'trail' : 'cast'; S.wp = null; if (S.tdir) B.say(pick(['this way', 'fresh.', 'got the trail']), 1.6); }
+    if (st.mode === 'trail') B.say(pick(['this way', 'fresh.', 'got the trail']), 1.6);
     return;
   }
-  if (S.mode === 'trail') {
-    if (!S.wp || motor.done) { const d = trailDir(dog.pos, S.tdir); if (!d || smellAt(groundConc) < 0.03) { S.mode = 'cast'; S.trailDone = now; S.wp = null; } else { S.tdir = d; S.wp = dog.pos.clone().addScaledVector(d, 1.5); pushOut(S.wp, 0.4); motor.done = false; } }
-    if (S.wp) { motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = 0.9; motor.stopDist = 0.3; }
+  if (prev === 'trail') {
+    S.wp = st.waypoint ? V3(st.waypoint.x, 0, st.waypoint.z) : null;
+    if (fresh) { pushOut(S.wp, 0.4); TRACK.setWaypoint(S.wp.x, S.wp.z); motor.done = false; }
+    if (S.wp) { motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = st.speed; motor.stopDist = st.stopDist; }
     dog.head.tPitch = 0.9 - dog.bodyPitch + (NG.active ? 0.25 : 0); dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
-    if (S.t > 24) { B.done = true; B.sn = null; }
+    if (st.done) { B.done = true; B.sn = null; }
     return;
   }
-  const whiff = now - sniff.whiffT < 0.9;
-  if (whiff && S.mode !== 'surge') { S.mode = 'surge'; S.wp = null; S.amp = 0.8; }
-  if (!whiff && S.mode === 'surge') { S.mode = 'cast'; S.wp = null; }
-  if (!S.wp || motor.done) {
-    if (S.mode === 'surge') { const lat = clamp(lr * 40, -0.8, 0.8); S.wp = dog.pos.clone().addScaledVector(up, 1.3).addScaledVector(cross, -lat); }
-    else { S.side = -S.side; S.amp = Math.min(S.amp * 1.35, 3.2); S.wp = dog.pos.clone().addScaledVector(cross, S.side * S.amp).addScaledVector(up, 0.25); }
-    pushOut(S.wp, 0.4); motor.done = false;
-  }
-  motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = S.mode === 'surge' ? 0.9 : 0.6; motor.stopDist = 0.25;
+  S.wp = V3(st.waypoint.x, 0, st.waypoint.z);
+  if (fresh) { pushOut(S.wp, 0.4); TRACK.setWaypoint(S.wp.x, S.wp.z); motor.done = false; }
+  motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = st.speed; motor.stopDist = st.stopDist;
   // nose down on a ground trail, up a little for air scent; small side to side sweeps while sniffing
   const low = gnd > 0.05 || sniff.c < 0.05;
   dog.head.tYaw = Math.sin(now * 2.6) * 0.3 + clamp(lr * 25, -0.3, 0.3); dog.head.tPitch = (low ? 0.95 : 0.35) - dog.bodyPitch; dog.head.tRoll = 0;
   if (NG.active) dog.head.tPitch += low ? 0.25 : 0;
   if (RNG() < dt * 0.5) B.say(S.mode === 'surge' ? pick(['getting closer', 'this way', 'sniff sniff']) : pick(['lost it', 'where...', 'sniff sniff']), 1.5);
-  if ((now - sniff.whiffT > 9 && S.t > 6) || S.t > 24) { B.done = true; B.sn = null; }
+  if (st.done) { B.done = true; B.sn = null; }
   for (const s of scentSources()) if ((s.id === 'treat' || (s.id === 'bowl' && foodAmt > 0.05)) && Math.hypot(s.x - dog.pos.x, s.z - dog.pos.z) < 0.9) { B.done = true; B.sn = null; }
 }
 // ---------- daylight ----------

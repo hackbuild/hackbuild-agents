@@ -475,6 +475,10 @@ impl Sniffer {
             whiff_t: -99.0,
         }
     }
+    /// Seconds left in the current bout of sniffing; 0 between bouts.
+    pub fn in_bout(&self) -> f64 {
+        self.in_bout
+    }
     /// Advances the sniff clock; returns true when a sniff was taken this
     /// step. `nose` is the nose tip (x, z), `side` the offset to the left
     /// nostril (legacy 3 cm across the head).
@@ -487,6 +491,19 @@ impl Sniffer {
         nose: (f64, f64),
         side: (f64, f64),
     ) -> bool {
+        let mut rng = self.rng.clone();
+        let due = self.clock_with(dt, active, &mut rng);
+        self.rng = rng;
+        if due {
+            let l = field.concentration(nose.0 + side.0, nose.1 + side.1);
+            let r = field.concentration(nose.0 - side.0, nose.1 - side.1);
+            self.take(now, l, r);
+        }
+        due
+    }
+    /// The sniff clock alone, drawing from the caller's stream (a bout's length, then the gap to the
+    /// next bout); true when a sniff is due, and the caller then samples both nostrils and calls `take`.
+    pub fn clock_with(&mut self, dt: f64, active: bool, rng: &mut dyn Rng) -> bool {
         if !active {
             self.in_bout = 0.0;
             return false;
@@ -494,8 +511,8 @@ impl Sniffer {
         if self.in_bout <= 0.0 {
             self.bout_t -= dt;
             if self.bout_t <= 0.0 {
-                self.in_bout = range(0.3, 0.9, &mut self.rng);
-                self.bout_t = poisson_gap(self.bout_hz, &mut self.rng);
+                self.in_bout = range(0.3, 0.9, rng);
+                self.bout_t = poisson_gap(self.bout_hz, rng);
             }
             return false;
         }
@@ -505,14 +522,19 @@ impl Sniffer {
             return false;
         }
         self.phase -= 1.0;
-        self.left = field.concentration(nose.0 + side.0, nose.1 + side.1);
-        self.right = field.concentration(nose.0 - side.0, nose.1 - side.1);
-        self.conc = (self.left + self.right) / 2.0;
+        true
+    }
+    /// One sniff's two nostril readings; true when it is a whiff (above 0.03 and 1.4 times the running mean).
+    pub fn take(&mut self, now: f64, left: f64, right: f64) -> bool {
+        self.left = left;
+        self.right = right;
+        self.conc = (left + right) / 2.0;
         self.mean += (self.conc - self.mean) * 0.15;
-        if self.conc > (self.mean * 1.4).max(0.03) {
+        let whiff = self.conc > (self.mean * 1.4).max(0.03);
+        if whiff {
             self.whiff_t = now;
         }
-        true
+        whiff
     }
     /// A whiff in the last `window` seconds.
     pub fn whiff(&self, now: f64, window: f64) -> bool {
@@ -554,6 +576,7 @@ pub struct TrackStep {
 }
 
 /// The tracking state machine of one sniffing run.
+#[derive(Clone)]
 pub struct Tracker {
     rng: Mulberry32,
     mode: TrackMode,
@@ -585,8 +608,21 @@ impl Tracker {
     pub fn mode(&self) -> TrackMode {
         self.mode
     }
+    /// Starts a new search: casting, the first side drawn from the caller's stream (one draw).
+    pub fn start_with(&mut self, rng: &mut dyn Rng) {
+        self.side = if rng.next_f64() < 0.5 { 1.0 } else { -1.0 };
+        self.mode = TrackMode::Cast;
+        self.amp = 0.8;
+        self.wp = None;
+        self.t = 0.0;
+        self.decide_end = 0.0;
+        self.tdir = None;
+        self.trail_done = None;
+    }
     /// One step. `pos` and `heading` (yaw, 0 is +Z) are the animal's;
-    /// `arrived` is the motor reporting the last waypoint reached.
+    /// `arrived` is the motor reporting the last waypoint reached. The
+    /// ground scent is read at `pos`.
+    #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
         field: &OdourField,
@@ -597,17 +633,51 @@ impl Tracker {
         heading: f64,
         arrived: bool,
     ) -> TrackStep {
+        let g = field.ground_concentration(pos.0, pos.1);
+        let mut rng = self.rng.clone();
+        let out = self.step_with(
+            field,
+            sniff,
+            dt,
+            now,
+            pos,
+            heading,
+            arrived,
+            (g, g),
+            &mut rng,
+        );
+        self.rng = rng;
+        out
+    }
+    /// `step` with the caller's ground readings and stream. `ground` is the
+    /// scent the animal reads for finding a trail (where a nose sweeps, the
+    /// widest) and for keeping one (body and nose); a waypoint draws two
+    /// numbers while deciding and the decision time three.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_with(
+        &mut self,
+        field: &OdourField,
+        sniff: &Sniffer,
+        dt: f64,
+        now: f64,
+        pos: (f64, f64),
+        heading: f64,
+        arrived: bool,
+        ground: (f64, f64),
+        rng: &mut dyn Rng,
+    ) -> TrackStep {
         let before = self.mode;
         let (wx, wz) = field.wind();
         let mut up = (-wx, -wz);
         if up.0 * up.0 + up.1 * up.1 < 1e-4 {
             up = (libm::sin(heading), libm::cos(heading));
         }
-        let ul = libm::sqrt(up.0 * up.0 + up.1 * up.1);
-        let up = (up.0 / ul, up.1 / ul);
+        // times the reciprocal of the length, as three's normalize does it
+        let inv = 1.0 / libm::sqrt(up.0 * up.0 + up.1 * up.1);
+        let up = (up.0 * inv, up.1 * inv);
         let cross = (-up.1, up.0);
         let lr = sniff.left - sniff.right;
-        let gnd = field.ground_concentration(pos.0, pos.1);
+        let gnd = ground.0;
         self.t += dt;
         let out = |s: &Tracker, speed: f64, stop: f64, done: bool| TrackStep {
             mode: s.mode,
@@ -623,15 +693,17 @@ impl Tracker {
             && self.trail_done.is_none_or(|t| now - t > 15.0)
         {
             self.mode = TrackMode::Decide;
-            self.decide_end = now + ex_gaussian(3.2, 0.5, 1.0, &mut self.rng);
+            self.decide_end = now + ex_gaussian(3.2, 0.5, 1.0, rng);
             self.wp = None;
         }
         if self.mode == TrackMode::Decide {
             if self.wp.is_none() || arrived {
-                let dx = range(-0.4, 0.4, &mut self.rng);
-                let dz = range(-0.4, 0.4, &mut self.rng);
+                let dx = range(-0.4, 0.4, rng);
+                let dz = range(-0.4, 0.4, rng);
                 self.wp = Some((pos.0 + dx, pos.1 + dz));
             }
+            // the step walks to this waypoint even when the decision ends here
+            let walk = self.wp;
             if now > self.decide_end {
                 self.tdir = field.trail_direction(pos.0, pos.1, None);
                 self.mode = if self.tdir.is_some() {
@@ -641,12 +713,15 @@ impl Tracker {
                 };
                 self.wp = None;
             }
-            return out(self, 0.4, 0.15, false);
+            return TrackStep {
+                waypoint: walk,
+                ..out(self, 0.4, 0.15, false)
+            };
         }
         if self.mode == TrackMode::Trail {
             if self.wp.is_none() || arrived {
                 match field.trail_direction(pos.0, pos.1, self.tdir) {
-                    Some(d) if field.ground_concentration(pos.0, pos.1) >= 0.03 => {
+                    Some(d) if ground.1 >= 0.03 => {
                         self.tdir = Some(d);
                         self.wp = Some((pos.0 + d.0 * 1.5, pos.1 + d.1 * 1.5));
                     }
@@ -657,9 +732,8 @@ impl Tracker {
                     }
                 }
             }
-            if self.mode == TrackMode::Trail {
-                return out(self, 0.9, 0.3, self.t > 24.0);
-            }
+            // a lost trail turns to casting on the next step
+            return out(self, 0.9, 0.3, self.t > 24.0);
         }
         let whiff = sniff.whiff(now, 0.9);
         if whiff && self.mode != TrackMode::Surge {

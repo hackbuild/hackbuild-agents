@@ -7,7 +7,7 @@ use crate::loom::{LoomConfig, Looming, angular_size, time_to_contact};
 use crate::math::{Camera, Vec3};
 use crate::occupancy::{GridConfig, OccupancyGrid as Grid};
 use crate::odour::{
-    OdourConfig, OdourField as Field, Sniffer as Sn, Source, TrackMode, Tracker as Tr,
+    OdourConfig, OdourField as Field, Sniffer as Sn, Source, TrackMode, TrackStep, Tracker as Tr,
 };
 use crate::saliency::{Channels, Saliency as Sal, SaliencyConfig};
 use crate::vision::{PerceptMemory as Mem, Sighting, VisionProfile};
@@ -410,10 +410,19 @@ impl Sniffer {
     ) -> bool {
         self.0.tick(&field.0, dt, now, active, (nx, nz), (sx, sz))
     }
+    /// The sniff clock on the caller's stream; true when a sniff is due. A throw leaves the clock as it was.
+    #[wasm_bindgen(js_name = clockWith)]
+    pub fn clock_with(&mut self, dt: f64, active: bool, draw: &Draw) -> Result<bool, JsValue> {
+        with_draw(&mut self.0, draw, |s, g| s.clock_with(dt, active, g))
+    }
+    /// One sniff's nostril readings; true on a whiff.
+    pub fn take(&mut self, now: f64, left: f64, right: f64) -> bool {
+        self.0.take(now, left, right)
+    }
     pub fn whiff(&self, now: f64, window: f64) -> bool {
         self.0.whiff(now, window)
     }
-    /// `[left, right, mean of both, running mean, last whiff time]`
+    /// `[left, right, mean of both, running mean, last whiff time, seconds left in the bout]`
     pub fn state(&self) -> Vec<f64> {
         vec![
             self.0.left,
@@ -421,6 +430,7 @@ impl Sniffer {
             self.0.conc,
             self.0.mean,
             self.0.whiff_t,
+            self.0.in_bout(),
         ]
     }
     #[wasm_bindgen(js_name = setRates)]
@@ -428,6 +438,26 @@ impl Sniffer {
         self.0.sniff_hz = sniff_hz;
         self.0.bout_hz = bout_hz;
     }
+}
+
+fn track_vec(s: TrackStep) -> Vec<f64> {
+    let m = match s.mode {
+        TrackMode::Decide => 0.0,
+        TrackMode::Trail => 1.0,
+        TrackMode::Surge => 2.0,
+        TrackMode::Cast => 3.0,
+    };
+    let (h, wx, wz) = s.waypoint.map_or((0.0, 0.0, 0.0), |w| (1.0, w.0, w.1));
+    vec![
+        m,
+        h,
+        wx,
+        wz,
+        s.speed,
+        s.stop_dist,
+        f64::from(u8::from(s.done)),
+        f64::from(u8::from(s.changed)),
+    ]
 }
 
 #[wasm_bindgen]
@@ -452,26 +482,48 @@ impl Tracker {
         heading: f64,
         arrived: bool,
     ) -> Vec<f64> {
-        let s = self
-            .0
-            .step(&field.0, &sniffer.0, dt, now, (x, z), heading, arrived);
-        let m = match s.mode {
-            TrackMode::Decide => 0.0,
-            TrackMode::Trail => 1.0,
-            TrackMode::Surge => 2.0,
-            TrackMode::Cast => 3.0,
-        };
-        let (h, wx, wz) = s.waypoint.map_or((0.0, 0.0, 0.0), |w| (1.0, w.0, w.1));
-        vec![
-            m,
-            h,
-            wx,
-            wz,
-            s.speed,
-            s.stop_dist,
-            f64::from(u8::from(s.done)),
-            f64::from(u8::from(s.changed)),
-        ]
+        track_vec(
+            self.0
+                .step(&field.0, &sniffer.0, dt, now, (x, z), heading, arrived),
+        )
+    }
+    /// Starts a new search, its first side drawn from the caller's stream.
+    #[wasm_bindgen(js_name = startWith)]
+    pub fn start_with(&mut self, draw: &Draw) -> Result<(), JsValue> {
+        with_draw(&mut self.0, draw, |t, g| t.start_with(g))
+    }
+    /// `step` with the caller's ground readings (`ground_find` to find a trail, `ground_keep` to keep one)
+    /// and stream; the same array as `step`. A throw leaves the tracker as it was.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = stepWith)]
+    pub fn step_with(
+        &mut self,
+        field: &OdourField,
+        sniffer: &Sniffer,
+        dt: f64,
+        now: f64,
+        x: f64,
+        z: f64,
+        heading: f64,
+        arrived: bool,
+        ground_find: f64,
+        ground_keep: f64,
+        draw: &Draw,
+    ) -> Result<Vec<f64>, JsValue> {
+        let s = with_draw(&mut self.0, draw, |t, g| {
+            t.step_with(
+                &field.0,
+                &sniffer.0,
+                dt,
+                now,
+                (x, z),
+                heading,
+                arrived,
+                (ground_find, ground_keep),
+                g,
+            )
+        })?;
+        Ok(track_vec(s))
     }
     #[wasm_bindgen(js_name = setWaypoint)]
     pub fn set_waypoint(&mut self, x: f64, z: f64) {

@@ -136,13 +136,29 @@ export class Sniffer {
   tick(field: OdourField, dt: number, now: number, active: boolean, nose: { x: number; z: number }, side: { x: number; z: number }): boolean {
     return this.inner.tick(field.inner, dt, now, active, nose.x, nose.z, side.x, side.z);
   }
+  /**
+   * The sniff clock alone on `rng` (a bout's length, then the gap to the next bout): true when a sniff is
+   * due, and the caller samples both nostrils and calls `take`. A throw from `rng` leaves the clock as it was.
+   */
+  clockWith(rng: Rng, dt: number, active: boolean): boolean {
+    return this.inner.clockWith(dt, active, rng);
+  }
+  /** One sniff's nostril readings; true on a whiff (above 0.03 and 1.4 times the running mean). */
+  take(now: number, left: number, right: number): boolean {
+    return this.inner.take(now, left, right);
+  }
+  /** Sets the sniff rate and the bout rate, in Hz. */
+  setRates(sniffHz: number, boutHz: number): void {
+    this.inner.setRates(sniffHz, boutHz);
+  }
   whiff(now: number, window = 0.9): boolean {
     return this.inner.whiff(now, window);
   }
-  state(): { left: number; right: number; conc: number; mean: number; whiffT: number } {
+  /** The last sniff's readings, the running mean, the last whiff's time, and the seconds left in the bout (0 between bouts). */
+  state(): { left: number; right: number; conc: number; mean: number; whiffT: number; inBout: number } {
     const s = this.inner.state();
     const g = (i: number) => s[i] as number;
-    return { left: g(0), right: g(1), conc: g(2), mean: g(3), whiffT: g(4) };
+    return { left: g(0), right: g(1), conc: g(2), mean: g(3), whiffT: g(4), inBout: g(5) };
   }
   /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */
   free(): void {
