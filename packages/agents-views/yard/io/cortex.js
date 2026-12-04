@@ -90,7 +90,7 @@ let thinking = false;
 // Br.cortexMin s apart while something important happened, otherwise 60 s apart
 const cortexOpts = { minInterval: 60 }, cortexSched = new HDRIVE.InferenceScheduler(cortexOpts);
 // memory stream retrieval: recency (0.995 per game hour) plus importance plus relevance to what is in view (Park et al. 2023)
-function memRank(vis) { const hNow = CLOCK.day * 24 + CLOCK.h; return brain.mem.map(m => ({ m, s: Math.pow(0.995, hNow - m.h) + m.imp / 6 + (vis.some(v => m.txt.includes(v)) ? 0.5 : 0) })).sort((a, b) => b.s - a.s); }
+const memRank = vis => brain.recall(vis);
 async function think() {
   if (vlm.state !== 'ready' || thinking || !ball) return; thinking = true; $('cortexSt').textContent = 'thinking';
   const d = brain.d, vis = Object.values(percepts).filter(p => p.vis).map(p => p.id.replace(/\d+$/, ''));
@@ -110,7 +110,7 @@ GOAL: one word from ${DOG_GOALS.join(', ')}`;
     const thought = ((txt.match(/THOUGHT:\s*(.+)/i) || [])[1] || txt.split('\n')[0] || '...').replace(/^["']|["']$/g, '');
     const gl = ((txt.match(/GOAL:\s*(.+)/i) || [])[1] || txt).toLowerCase();
     const goal = BEH.find(b => new RegExp('\\b' + b + '\\b').test(gl)) || 'idle';
-    brain.cortexGoal = { b: goal, until: now + 20 };
+    brain.setGoal(goal, 20);
     if (vlm.last) vlm.last.plan = { saw: saw.trim(), thought: thought.trim(), goal };
     EV.emit({ agent: 'dog', kind: 'model', text: 'cortex in ' + (r.ms / 1000).toFixed(1) + ' s: "' + thought.trim().slice(0, 60) + '", goal ' + goal + ', +0.35 for 20 s', cause });
     brain.say(thought.slice(0, 80), 5);

@@ -52,7 +52,7 @@ function memRender(force) {
     memUi.handles.push(HBV.confirmInline(b, {
       label: 'forget?',
       onArm(on) { b.classList.toggle('is-armed', on); memUi.armed += on ? 1 : -1; },
-      onConfirm() { const i = brain.mem.indexOf(m); if (i >= 0) brain.mem.splice(i, 1); memUi.armed = 0; logEvent('note', 'forgot: ' + m.txt); memRender(true); }
+      onConfirm() { brain.forgetMemory(m); memUi.armed = 0; logEvent('note', 'forgot: ' + m.txt); memRender(true); }
     }));
   });
 }
@@ -71,7 +71,7 @@ $('memExport').onclick = () => {
 HBV.confirmInline($('memWipe'), {
   label: 'erase everything?',
   onArm(on) { $('memWipe').classList.toggle('is-armed', on); },
-  onConfirm() { brain.mem.length = 0; brain.lastRecall = null; toast('memory erased'); memRender(true); }
+  onConfirm() { brain.forgetAll(); toast('memory erased'); memRender(true); }
 });
 
 // yard menu: right click, a long press or the menu key on the yard. A right drag moves the camera,

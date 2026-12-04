@@ -45,6 +45,15 @@ const brain = {
   V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (this.N[c] ? this.N[c][a] : 0); },
   say(s, dur = 2.5) { if (!s) return; this.line = s; this.sayT = dur; },
   remember(txt, imp) { this.mem.unshift({ t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }); if (this.mem.length > 60) this.mem.pop(); this.imp += imp; },
+  // memory stream retrieval: recency (0.995 per game hour) plus importance plus relevance to what is in view (Park et al. 2023)
+  recall(vis, k = 60) { const hNow = CLOCK.day * 24 + CLOCK.h; return this.mem.map(m => ({ m, s: Math.pow(0.995, hNow - m.h) + m.imp / 6 + (vis.some(v => m.txt.includes(v)) ? 0.5 : 0) })).sort((a, b) => b.s - a.s).slice(0, k); },
+  forgetMemory(m) { const i = this.mem.indexOf(m); if (i >= 0) this.mem.splice(i, 1); },
+  forgetAll() { this.mem.length = 0; this.lastRecall = null; },
+  // the importance summed since the cortex last thought, and its reset when it starts thinking
+  reflected() { this.imp = 0; },
+  // a goal from the cortex: +0.35 on that act's utility until it expires
+  setGoal(b, seconds) { this.cortexGoal = { b, until: now + seconds }; },
+  goalNow() { return this.cortexGoal && !(this.cortexGoal.until < now) ? this.cortexGoal : null; },
   set(b, why = '') {
     // read only taps: the why, which path chose it, and an act event caused by the pending choice
     const kind = this.kindNext || 'top', cause = this.causeNext || null; this.kindNext = null; this.causeNext = null;

@@ -93,10 +93,10 @@ function dogNow(P) {
   const B = brain, sub = B.sub && B.cur === 'fetch' ? ' / ' + B.sub : B.cmd && B.cur === 'obey' ? ' / ' + B.cmd.action : '';
   $('behName').textContent = B.cur + sub; $('behT').textContent = B.t.toFixed(1) + ' s';
   $('behWhy').textContent = B.why || 'nothing pressing';
-  const kind = B.cortexGoal && B.cortexGoal.b === B.cur ? 'cortex' : B.whyKind;
+  const goal = B.goalNow(), kind = goal && goal.b === B.cur ? 'cortex' : B.whyKind;
   $('behKind').textContent = kind ? 'how: ' + (KIND_WORD[kind] || kind) : '';
   $('pendNote').textContent = B.pending ? 'next: ' + B.pending.b + ' in ' + Math.max(0, (B.pending.at - now) * 1000).toFixed(0) + ' ms' + (B.pending.why ? ', ' + B.pending.why : '') : PEND_NOTE;
-  $('goalNote').textContent = (B.cortexGoal ? 'the cortex asked for ' + B.cortexGoal.b + ', +0.35 for ' + Math.max(0, B.cortexGoal.until - now).toFixed(0) + ' s more. ' : '') + (B.forced && B.forced.until > now ? 'forced: ' + B.forced.b + ' for ' + (B.forced.until - now).toFixed(1) + ' s.' : '');
+  $('goalNote').textContent = (goal ? 'the cortex asked for ' + goal.b + ', +0.35 for ' + Math.max(0, goal.until - now).toFixed(0) + ' s more. ' : '') + (B.forced && B.forced.until > now ? 'forced: ' + B.forced.b + ' for ' + (B.forced.until - now).toFixed(1) + ' s.' : '');
 }
 function dogChoice(P) {
   const all = BEH.map(b => ({ id: b, score: P.U[b] || 0, bonus: b === brain.cur && P.sample && !brain.done ? P.commit : 0, prob: P.probs[b], chosen: b === brain.cur }));
