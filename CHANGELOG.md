@@ -4,6 +4,24 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### drives 0.1.9, agents-views 0.2.15, 2026-12-03
+
+- drives: MemoryStream carries the host's own data beside each memory
+  (`MemoryStream<T>`, `add(text, importance, hour, data)`, `items()`),
+  ranks with scores (`rank`, and `scores` on the wasm side), forgets
+  one (`remove`) or all (`clear`), and its importance sum can be set
+  (a host that reflects on its own schedule sets it to 0). A capacity
+  that is not a whole number is refused. GoalBoost's `current` says
+  when the goal expires.
+- yard: the memory stream and the cortex goal go behind brain methods
+  (recall, forgetMemory, forgetAll, reflected, setGoal, goalNow), with
+  no change in behaviour, and then onto the library's MemoryStream
+  (each memory carries the yard's own record, so the panel keeps its
+  references) and GoalBoost. A new scenario, memory-goal, adds, ranks,
+  forgets and erases memories and sets two goals without a model; it
+  was recorded before the swap, and every set matches to the bit
+  after it. Step 5 of moving the yard onto the libraries.
+
 ### drives 0.1.8, agents-views 0.2.14, 2026-12-03
 
 - drives: CueLearner takes a host's own random stream. ensureWith(rng,

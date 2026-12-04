@@ -168,7 +168,7 @@ class GoalBoost<B extends string> {
   constructor(bonus?: number);
   readonly bonus: number;
   apply(now: number, u: Partial<Record<B, number>>): Partial<Record<B, number>>;
-  current(now: number): { id: B; why: string } | null;
+  current(now: number): { id: B; until: number; why: string } | null;
   set(id: B, now: number, seconds: number, why: string): void;
 }
 ```
@@ -274,13 +274,29 @@ function loadSync(source: ArrayBuffer | Module | ArrayBufferView<ArrayBufferLike
 Loads the wasm core synchronously from bytes or a compiled module.
 
 ```ts
-class MemoryStream {
+interface MemoryItem<T> {
+  data: T;
+  hour: number;
+  importance: number;
+  text: string;
+}
+```
+
+One memory, newest first in `items()`, with whatever the host stored beside it.
+
+```ts
+class MemoryStream<T = undefined> {
   constructor(o?: { capacity?: number; decay?: number });
+  readonly capacity: number;
   readonly inner: MemoryStream;
   readonly length: number;
-  readonly pendingImportance: number;
-  add(text: string, importance: number, hour: number): void;
+  pendingImportance: number;
+  add(text: string, importance: number, hour: number, data?: T): void;
+  clear(): void;
   free(): void;
+  items(): MemoryItem<T>[];
+  rank(hour: number, cues: string[], k?: number): { index: number; item: MemoryItem<T>; score: number }[];
+  remove(index: number): boolean;
   retrieve(hour: number, cues: string[], k: number): string[];
   shouldReflect(budget: number): boolean;
 }

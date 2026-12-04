@@ -922,10 +922,13 @@ apply(now, u): Partial<Record<B, number>>;
 current(now): 
   | {
   id: B;
+  until: number;
   why: string;
 }
   | null;
 ```
+
+The goal in force at `now` (its act, when it expires, why), or null once it expired.
 
 ###### Parameters
 
@@ -937,6 +940,7 @@ current(now):
 
   \| \{
   `id`: `B`;
+  `until`: `number`;
   `why`: `string`;
 \}
   \| `null`
@@ -1233,12 +1237,18 @@ Starts a task; returns the layers released, in the order they were held.
 
 Memories ranked by recency, importance and relevance (Park et al. 2023).
 
+#### Type Parameters
+
+| Type Parameter | Default type |
+| ------ | ------ |
+| <a id="type-parameter-t-1"></a> `T` | `undefined` |
+
 #### Constructors
 
 ##### Constructor
 
 ```ts
-new MemoryStream(o?): MemoryStream;
+new MemoryStream<T>(o?): MemoryStream<T>;
 ```
 
 ###### Parameters
@@ -1251,12 +1261,13 @@ new MemoryStream(o?): MemoryStream;
 
 ###### Returns
 
-[`MemoryStream`](#memorystream)
+[`MemoryStream`](#memorystream)\<`T`\>
 
 #### Properties
 
 | Property | Modifier | Type |
 | ------ | ------ | ------ |
+| <a id="property-capacity"></a> `capacity` | `readonly` | `number` |
 | <a id="property-inner-3"></a> `inner` | `readonly` | `MemoryStream` |
 
 #### Accessors
@@ -1281,9 +1292,27 @@ get length(): number;
 get pendingImportance(): number;
 ```
 
+Importance summed since the last reflection; set it to 0 when the host reflects on its own schedule.
+
 ###### Returns
 
 `number`
+
+###### Set Signature
+
+```ts
+set pendingImportance(v): void;
+```
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `v` | `number` |
+
+###### Returns
+
+`void`
 
 #### Methods
 
@@ -1293,9 +1322,12 @@ get pendingImportance(): number;
 add(
    text, 
    importance, 
-   hour
+   hour, 
+   data?
 ): void;
 ```
+
+Adds a memory at the front; the oldest past `capacity` is dropped. `data` rides along (a time, an event id).
 
 ###### Parameters
 
@@ -1304,6 +1336,19 @@ add(
 | `text` | `string` |
 | `importance` | `number` |
 | `hour` | `number` |
+| `data?` | `T` |
+
+###### Returns
+
+`void`
+
+##### clear()
+
+```ts
+clear(): void;
+```
+
+Forgets every memory; the importance sum stays.
 
 ###### Returns
 
@@ -1321,6 +1366,60 @@ Frees the wasm memory now, before the garbage collector would; the object is unu
 
 `void`
 
+##### items()
+
+```ts
+items(): MemoryItem<T>[];
+```
+
+Every memory, newest first.
+
+###### Returns
+
+[`MemoryItem`](#memoryitem)\<`T`\>[]
+
+##### rank()
+
+```ts
+rank(
+   hour, 
+   cues, 
+   k?
+): object[];
+```
+
+The best `k` (default all) with their scores and places in `items()`, highest score first; ties keep the newer.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `hour` | `number` |
+| `cues` | `string`[] |
+| `k?` | `number` |
+
+###### Returns
+
+`object`[]
+
+##### remove()
+
+```ts
+remove(index): boolean;
+```
+
+Forgets the memory at `index` in `items()`; false when there is none.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `index` | `number` |
+
+###### Returns
+
+`boolean`
+
 ##### retrieve()
 
 ```ts
@@ -1330,6 +1429,8 @@ retrieve(
    k
 ): string[];
 ```
+
+Texts of the best `k`, highest score first; ties keep the newer.
 
 ###### Parameters
 
@@ -1786,6 +1887,27 @@ The versioned learner state that `CueLearner.toJSON` writes and `CueLearner.load
 | <a id="property-cues"></a> `cues` | `Record`\<`string`, \{ `associability`: `number`; `n`: `Record`\<`A`, `number`\>; `w`: `Record`\<`A`, `number`\>; \}\> |
 | <a id="property-offer"></a> `offer` | `Record`\<`A`, `number`\> |
 | <a id="property-ver"></a> `ver` | `1` |
+
+***
+
+### MemoryItem
+
+One memory, newest first in `items()`, with whatever the host stored beside it.
+
+#### Type Parameters
+
+| Type Parameter |
+| ------ |
+| <a id="type-parameter-t-2"></a> `T` |
+
+#### Properties
+
+| Property | Type | Description |
+| ------ | ------ | ------ |
+| <a id="property-data"></a> `data` | `T` | - |
+| <a id="property-hour"></a> `hour` | `number` | game hours since the start |
+| <a id="property-importance"></a> `importance` | `number` | - |
+| <a id="property-text"></a> `text` | `string` | - |
 
 ***
 
