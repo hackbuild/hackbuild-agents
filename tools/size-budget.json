@@ -20,9 +20,9 @@
       "main: dist/index.js bundled": 8840
     },
     "@hackbuild/senses": {
-      "main: dist/index.js bundled": 78672,
-      "dist/wasm/senses_bg.wasm": 50538,
-      "dist/senses.iife.js": 78804
+      "main: dist/index.js bundled": 80861,
+      "dist/wasm/senses_bg.wasm": 51543,
+      "dist/senses.iife.js": 80998
     },
     "@hackbuild/tunables": {
       "main: dist/index.js bundled": 2402,

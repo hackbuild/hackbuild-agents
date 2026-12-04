@@ -4,6 +4,23 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.10, agents-views 0.3.5, 2026-12-04
+
+- senses: Sniffer splits into a clock on a host's stream (`clockWith`)
+  and a sniff the host reads itself (`take`); `state()` adds the
+  seconds left in the bout. Tracker starts a search and steps on a
+  host's stream with the host's ground readings (`startWith`,
+  `stepWith`). The step ending a decision returns the deciding
+  waypoint, a lost trail returns none that step and casts the next, and
+  upwind is normalized as three does it. A throw from the stream leaves
+  either as it was.
+- yard: the sniff clock, the whiff test and the plume search are the
+  library's Sniffer and Tracker on the yard's stream. 101 of 101 runs
+  and a new plume-search run (surge and cast, recorded on 0.3.4) match
+  to the bit. A sniff rate of 0.9 differs in plume-search; a bout rate
+  of 0.8 differs in 8 public runs. Step 7d of moving the yard onto the
+  libraries.
+
 ### senses 0.1.9, agents-views 0.3.4, 2026-12-04
 
 - yard: the senses pane read the removed puff array and threw on every

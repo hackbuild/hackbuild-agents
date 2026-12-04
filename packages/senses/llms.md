@@ -324,8 +324,11 @@ What the caller knows of one object this frame; occlusion is answered by the cal
 class Sniffer {
   constructor(o: { boutHz?: number; rng: Rng; sniffHz?: number });
   readonly inner: Sniffer;
+  clockWith(rng: Rng, dt: number, active: boolean): boolean;
   free(): void;
-  state(): { conc: number; left: number; mean: number; right: number; whiffT: number };
+  setRates(sniffHz: number, boutHz: number): void;
+  state(): { conc: number; inBout: number; left: number; mean: number; right: number; whiffT: number };
+  take(now: number, left: number, right: number): boolean;
   tick(field: OdourField, dt: number, now: number, active: boolean, nose: { x: number; z: number }, side: { x: number; z: number }): boolean;
   whiff(now: number, window?: number): boolean;
 }
@@ -345,7 +348,9 @@ class Tracker {
   readonly inner: Tracker;
   free(): void;
   setWaypoint(x: number, z: number): void;
+  startWith(rng: Rng): void;
   step(field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: { x: number; z: number }, heading: number, arrived: boolean): TrackStep;
+  stepWith(rng: Rng, field: OdourField, sniffer: Sniffer, dt: number, now: number, pos: { x: number; z: number }, heading: number, arrived: boolean, ground: { find: number; keep: number }): TrackStep;
 }
 ```
 
@@ -368,7 +373,7 @@ interface TrackStep {
 }
 ```
 
-One tracker step: the mode, the waypoint to walk to, its speed and stop distance.
+One tracker step: the mode after it, the waypoint to walk to this step, its speed and stop distance.
 
 ```ts
 const UNKNOWN: 0

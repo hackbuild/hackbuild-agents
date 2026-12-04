@@ -621,7 +621,9 @@ impl Tracker {
     }
     /// One step. `pos` and `heading` (yaw, 0 is +Z) are the animal's;
     /// `arrived` is the motor reporting the last waypoint reached. The
-    /// ground scent is read at `pos`.
+    /// ground scent is read at `pos`. The step that ends a decision returns
+    /// the deciding waypoint, and a lost trail returns none for that step;
+    /// casting starts on the next (since 0.1.10).
     #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,

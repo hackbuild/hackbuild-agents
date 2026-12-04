@@ -34,9 +34,11 @@ class YardSniff {
 
 type Wp = { x: number; z: number } | null;
 class YardTrack {
-  mode = "cast"; walk: Wp = null; side: number; amp = 0.8; wp: Wp = null; t = 0; dEnd = 0; tdir: Wp = null; trailDone = 0;
+  mode = "cast"; walk: Wp = null; speed = 0; stop = 0; done = false; changed = false; bout = 0; side: number; amp = 0.8; wp: Wp = null; t = 0; dEnd = 0; tdir: Wp = null; trailDone = 0;
   constructor(r: () => number) { this.side = r() < 0.5 ? 1 : -1; }
   step(r: () => number, f: OdourField, sn: YardSniff, dt: number, now: number, pos: { x: number; z: number }, yaw: number, arrived: boolean, find: number, keep: number) {
+    const before = this.mode;
+    const end = (speed: number, stop: number, done: boolean) => { this.speed = speed; this.stop = stop; this.done = done; this.changed = this.mode !== before; };
     const w = f.wind();
     let ux = -w.x, uz = -w.z;
     if (ux * ux + uz * uz < 1e-4) { ux = Math.sin(yaw); uz = Math.cos(yaw); }
@@ -48,11 +50,13 @@ class YardTrack {
       if (!this.wp || arrived) { const dx = range(-0.4, 0.4, r), dz = range(-0.4, 0.4, r); this.wp = { x: pos.x + dx, z: pos.z + dz }; }
       this.walk = this.wp;
       if (now > this.dEnd) { this.tdir = f.trailDirection(pos.x, pos.z); this.mode = this.tdir ? "trail" : "cast"; this.wp = null; }
+      end(0.4, 0.15, false);
       return;
     }
     if (this.mode === "trail") {
       if (!this.wp || arrived) { const d = f.trailDirection(pos.x, pos.z, this.tdir ?? undefined); if (!d || keep < 0.03) { this.mode = "cast"; this.trailDone = now; this.wp = null; } else { this.tdir = d; this.wp = { x: pos.x + d.x * 1.5, z: pos.z + d.z * 1.5 }; } }
       this.walk = this.wp;
+      end(0.9, 0.3, this.t > 24);
       return;
     }
     const whiff = now - sn.whiffT < 0.9;
@@ -63,12 +67,13 @@ class YardTrack {
       else { this.side = -this.side; this.amp = Math.min(this.amp * 1.35, 3.2); this.wp = { x: pos.x + cx * (this.side * this.amp) + ux * 0.25, z: pos.z + cz * (this.side * this.amp) + uz * 0.25 }; }
     }
     this.walk = this.wp;
+    end(this.mode === "surge" ? 0.9 : 0.6, 0.25, (now - sn.whiffT > 9 && this.t > 6) || this.t > 24);
   }
 }
 
 describe("sniffing and tracking on a host's stream", () => {
   it("match the yard's sniff clock and tracking to the bit", () => {
-    let modes = new Set<string>(), sniffs = 0, whiffs = 0, compared = 0;
+    let modes = new Set<string>(), dones = 0, sniffs = 0, whiffs = 0, compared = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const f = new OdourField({ rng: seededRng(seed), wind: 0.6 + seed * 0.1 });
       const srcs = [{ id: 0, x: -3, z: -2, strength: 1 }];
@@ -91,13 +96,15 @@ describe("sniffing and tracking on a host's stream", () => {
         expect(dueL).toBe(dueY);
         if (dueL) { sniffs++; if (lib.take(now, read(nose.x + side.x, nose.z + side.z), read(nose.x - side.x, nose.z - side.z))) whiffs++; }
         const st = lib.state();
-        expect([st.left, st.right, st.mean, st.whiffT]).toEqual([yard.cL, yard.cR, yard.mean, yard.whiffT]);
+        expect([st.left, st.right, st.conc, st.mean, st.whiffT, st.inBout]).toEqual([yard.cL, yard.cR, yard.c, yard.mean, yard.whiffT, yard.inBout]);
         const find = Math.max(f.groundConcentration(pos.x, pos.z), f.groundConcentration(nose.x, nose.z)), keep = f.groundConcentration(pos.x, pos.z);
         const arrived = k % 37 === 0;
         ty.step(ra, f, yard, dt, now, pos, yaw, arrived, find, keep);
         const s = tl.stepWith(rb, f, lib, dt, now, pos, yaw, arrived, { find, keep });
         expect(s.mode).toBe(ty.mode);
         expect(s.waypoint).toEqual(ty.walk);
+        expect([s.speed, s.stopDist, s.done, s.changed]).toEqual([ty.speed, ty.stop, ty.done, ty.changed]);
+        if (s.done) dones++;
         modes.add(s.mode);
         compared++;
         if (s.waypoint) { const dx = s.waypoint.x - pos.x, dz = s.waypoint.z - pos.z, l = Math.hypot(dx, dz); if (l > 0.05) { pos = { x: pos.x + (dx / l) * 0.9 * dt, z: pos.z + (dz / l) * 0.9 * dt }; yaw = Math.atan2(dx, dz); } }
@@ -106,6 +113,7 @@ describe("sniffing and tracking on a host's stream", () => {
       f.free(); lib.free(); tl.free();
     }
     expect(compared).toBe(6 * 1800);
+    expect(dones).toBeGreaterThan(0);
     expect(sniffs).toBeGreaterThan(100);
     expect(whiffs).toBeGreaterThan(5);
     expect([...modes].sort()).toEqual(["cast", "decide", "surge", "trail"]);
@@ -141,5 +149,16 @@ describe("sniffing and tracking on a host's stream", () => {
     const r = seededRng(5), r2 = seededRng(5);
     const sn2 = new Sniffer({ rng: seededRng(2) });
     for (let k = 0; k < 300; k++) expect(sn.clockWith(r, 1 / 60, true)).toBe(sn2.clockWith(r2, 1 / 60, true));
+    // a tracker deciding over a trail: a throw on its waypoint draws leaves it where it was
+    const f = new OdourField({ rng: seededRng(1) });
+    for (let k = 0; k < 12; k++) f.deposit(k * 0.3, 0, 0.5, k);
+    const mk = () => { const t = new Tracker({ rng: seededRng(3) }); const q = seededRng(4); t.startWith(q); t.stepWith(q, f, sn2, 1 / 60, 20, { x: 1.5, z: 0 }, 0, false, { find: 1, keep: 1 }); return [t, q] as const; };
+    const [a, qa] = mk(), [b, qb] = mk();
+    expect(() => a.startWith(bad)).toThrow("no draw");
+    expect(() => a.stepWith(bad, f, sn2, 1 / 60, 20.1, { x: 1.5, z: 0 }, 0, true, { find: 1, keep: 1 })).toThrow("no draw");
+    for (let k = 0; k < 400; k++) {
+      const now = 20.1 + k / 60, arrived = k % 20 === 19;
+      expect(a.stepWith(qa, f, sn2, 1 / 60, now, { x: 1.5, z: 0 }, 0, arrived, { find: 1, keep: 1 })).toEqual(b.stepWith(qb, f, sn2, 1 / 60, now, { x: 1.5, z: 0 }, 0, arrived, { find: 1, keep: 1 }));
+    }
   });
 });

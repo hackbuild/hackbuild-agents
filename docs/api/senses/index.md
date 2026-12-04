@@ -1103,6 +1103,31 @@ new Sniffer(o): Sniffer;
 
 #### Methods
 
+##### clockWith()
+
+```ts
+clockWith(
+   rng, 
+   dt, 
+   active
+): boolean;
+```
+
+The sniff clock alone on `rng` (a bout's length, then the gap to the next bout): true when a sniff is
+due, and the caller samples both nostrils and calls `take`. A throw from `rng` leaves the clock as it was.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `dt` | `number` |
+| `active` | `boolean` |
+
+###### Returns
+
+`boolean`
+
 ##### free()
 
 ```ts
@@ -1115,11 +1140,32 @@ Frees the wasm memory now, before the garbage collector would; the object is unu
 
 `void`
 
+##### setRates()
+
+```ts
+setRates(sniffHz, boutHz): void;
+```
+
+Sets the sniff rate and the bout rate, in Hz.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `sniffHz` | `number` |
+| `boutHz` | `number` |
+
+###### Returns
+
+`void`
+
 ##### state()
 
 ```ts
 state(): object;
 ```
+
+The last sniff's readings, the running mean, the last whiff's time, and the seconds left in the bout (0 between bouts).
 
 ###### Returns
 
@@ -1128,10 +1174,35 @@ state(): object;
 | Name | Type |
 | ------ | ------ |
 | `conc` | `number` |
+| `inBout` | `number` |
 | `left` | `number` |
 | `mean` | `number` |
 | `right` | `number` |
 | `whiffT` | `number` |
+
+##### take()
+
+```ts
+take(
+   now, 
+   left, 
+   right
+): boolean;
+```
+
+One sniff's nostril readings; true on a whiff (above 0.03 and 1.4 times the running mean).
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `now` | `number` |
+| `left` | `number` |
+| `right` | `number` |
+
+###### Returns
+
+`boolean`
 
 ##### tick()
 
@@ -1248,6 +1319,24 @@ Replaces the waypoint, for a caller that keeps it out of obstacles.
 
 `void`
 
+##### startWith()
+
+```ts
+startWith(rng): void;
+```
+
+Starts a new search, casting, its first side drawn from `rng` (one draw).
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+
+###### Returns
+
+`void`
+
 ##### step()
 
 ```ts
@@ -1262,6 +1351,8 @@ step(
 ): TrackStep;
 ```
 
+One step; the ground scent is read at `pos`.
+
 ###### Parameters
 
 | Parameter | Type |
@@ -1275,6 +1366,48 @@ step(
 | `pos.z` | `number` |
 | `heading` | `number` |
 | `arrived` | `boolean` |
+
+###### Returns
+
+[`TrackStep`](#trackstep)
+
+##### stepWith()
+
+```ts
+stepWith(
+   rng, 
+   field, 
+   sniffer, 
+   dt, 
+   now, 
+   pos, 
+   heading, 
+   arrived, 
+   ground
+): TrackStep;
+```
+
+`step` drawing from `rng`, with the host's own ground readings: `ground.find` to start deciding over a
+trail (above 0.08), `ground.keep` to keep following one (0.03 and up). While deciding a waypoint draws
+two numbers and the decision time three. A throw from `rng` leaves the tracker as it was.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+| `field` | [`OdourField`](#odourfield) |
+| `sniffer` | [`Sniffer`](#sniffer) |
+| `dt` | `number` |
+| `now` | `number` |
+| `pos` | \{ `x`: `number`; `z`: `number`; \} |
+| `pos.x` | `number` |
+| `pos.z` | `number` |
+| `heading` | `number` |
+| `arrived` | `boolean` |
+| `ground` | \{ `find`: `number`; `keep`: `number`; \} |
+| `ground.find` | `number` |
+| `ground.keep` | `number` |
 
 ###### Returns
 
@@ -1447,7 +1580,9 @@ What the caller knows of one object this frame; occlusion is answered by the cal
 
 ### TrackStep
 
-One tracker step: the mode, the waypoint to walk to, its speed and stop distance.
+One tracker step: the mode after it, the waypoint to walk to this step, its speed and stop distance. When a
+decision ends, the step still walks to the deciding waypoint at the deciding speed; the new mode makes its
+own waypoint next step.
 
 #### Properties
 
