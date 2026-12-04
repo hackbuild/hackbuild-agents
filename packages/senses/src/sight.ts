@@ -133,6 +133,10 @@ export class Looming {
   forget(id: number): void {
     this.inner.forget(id);
   }
+  /** Sets the startle threshold in seconds, as a host that scales it by temperament does each frame. */
+  setTau(tau: number): void {
+    this.inner.setTau(tau);
+  }
   /** Frees the wasm memory now, before the garbage collector would; the object is unusable after. */
   free(): void {
     this.inner.free();

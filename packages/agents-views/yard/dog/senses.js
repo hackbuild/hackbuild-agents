@@ -64,23 +64,27 @@ const attention = {
     if (this.focusP) { const v = this.focusP.clone().project(eyeCam); if (v.z < 1) { const px = (v.x + 1) / 2 * EW, py = (1 - v.y) / 2 * EH; ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(px, py, 9, 0, 7); ctx.moveTo(px - 14, py); ctx.lineTo(px + 14, py); ctx.moveTo(px, py - 14); ctx.lineTo(px, py + 14); ctx.stroke(); } }
   }
 };
-// looming: time to contact tau = theta / (dtheta/dt); a fast approach under the threshold gives a startle
-const loomPrev = {};
+// looming: time to contact tau = theta / (dtheta/dt); a fast approach under the threshold gives a startle. The track
+// per object, its gaps, minimum angle and 2.5 s refractory are @hackbuild/senses Looming; the threshold scales with temperament
+// the senses wasm, inlined, so looming starts from file:// with no fetch
+HSENSE.loadSync(SENSES_WASM());
+let LOOM = null;
+const loom = () => LOOM || (LOOM = new HSENSE.Looming({ tau: 0.6, minAngle: 0.04, maxGap: 0.3, refractory: 2.5 }));
+ENV.dispose(() => LOOM && LOOM.free());
+const loomIds = new Map();
+const loomId = id => { let k = loomIds.get(id); if (k === undefined) { k = loomIds.size; loomIds.set(id, k); } return k; };
 function loomCheck(dt) {
   if (!ON('L.salience') || brain.cur === 'sleep') return;
   const eye = headWorld(dog.eyeL, tmpV[0]);
+  loom().setTau(TV('Se.loom') * (1 + 0.2 * PT('reactivity') + 0.15 * PT('fearfulness')));
   for (const p of Object.values(percepts)) {
     if (!p.vis || !p.pos) continue;
     // a familiar person walking up is not a threat; only fast objects, or a looming stranger like approach, count
     if (p.kind === 'you' && HUM.threat < 0.5) continue; if (p.kind !== 'you' && (p.speed || 0) < 1.5) continue;
-    const d = p.pos.distanceTo(eye), size = p.kind === 'you' ? 0.5 : p.kind === 'ball' ? 0.09 : 0.3, th = HSENSE.angularSize(size, d);
-    const q = loomPrev[p.id]; loomPrev[p.id] = { th, t: now };
-    if (!q || now - q.t > 0.3 || now - q.t < 1e-3) continue;
-    const tau = HSENSE.timeToContact(q.th, th, now - q.t); if (tau === Infinity) continue;
-    const thr = TV('Se.loom') * (1 + 0.2 * PT('reactivity') + 0.15 * PT('fearfulness'));
-    if (tau < thr && th > 0.04 && (!p.loomT || now - p.loomT > 2.5)) {
+    const d = p.pos.distanceTo(eye), size = p.kind === 'you' ? 0.5 : p.kind === 'ball' ? 0.09 : 0.3;
+    if (loom().observe(loomId(p.id), size, d, now) !== null) {
       p.ev = EV.emit({ agent: 'dog', kind: 'sense', sense: 'eye', text: (p.id === 'you' ? 'moheeb' : p.id.replace(/\d+$/, '')) + ' came at me fast, startled' });
-      p.loomT = now; brain.startle = 0.5; dog.hop = 0.035; dog.earPerk = PT('fearfulness') > 0.5 ? -1 : 1; lookAt(p.pos);
+      brain.startle = 0.5; dog.hop = 0.035; dog.earPerk = PT('fearfulness') > 0.5 ? -1 : 1; lookAt(p.pos);
       brain.a = clamp(brain.a + 0.3, 0, 1); brain.remember((p.id === 'you' ? 'my human' : p.id.replace(/\d+$/, '')) + ' came at me fast', 2);
       if (PT('fearfulness') > 0.8 && p.kind === 'you') brain.stimulus('fear');
     }

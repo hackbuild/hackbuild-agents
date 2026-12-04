@@ -202,6 +202,11 @@ impl Loom {
     pub fn forget(&mut self, id: usize) {
         self.0.forget(id);
     }
+    /// Sets the startle threshold, seconds; a host that scales it by temperament calls this each frame.
+    #[wasm_bindgen(js_name = setTau)]
+    pub fn set_tau(&mut self, tau: f64) {
+        self.0.cfg.tau = tau;
+    }
 }
 
 #[wasm_bindgen]

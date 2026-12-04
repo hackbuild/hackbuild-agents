@@ -310,6 +310,23 @@ describe("senses", () => {
     expect(timeToContact(angularSize(0.3, 1.5), angularSize(0.3, 1.45), 1 / 60)).toBeCloseTo(0.5034, 3);
   });
 
+  it("looming's threshold can be set live: a lower tau waits for a closer object", () => {
+    const run = (tau: number | null) => {
+      const l = new Looming();
+      if (tau !== null) l.setTau(tau);
+      for (let k = 0; k < 40; k++) {
+        const t = l.observe(3, 0.3, 4 - k * 0.1, k / 30);
+        if (t !== null) return k;
+      }
+      return -1;
+    };
+    // at 3 m/s from 4 m, tau falls by about 0.1 s each frame (computed): a 0.3 s bar fires later than 0.6 s
+    const deflt = run(null), tight = run(0.3);
+    expect(deflt).toBeGreaterThan(0);
+    expect(tight).toBeGreaterThan(deflt);
+    expect(run(0.6)).toBe(deflt);
+  });
+
   it("localizes sound with front back confusion near 6 percent", () => {
     const r = seededRng(8);
     let flips = 0;

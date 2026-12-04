@@ -75,6 +75,8 @@ export function yardSource() {
     "import * as HORG from '@hackbuild/organic';",
     "import * as HTUNE from '@hackbuild/tunables';",
     "import * as HSENSE from '@hackbuild/senses';",
+    // the senses wasm, inlined for the same reason (looming runs in it)
+    "import { wasmBytes as SENSES_WASM } from '@hackbuild/senses/inline';",
     "import * as HDRIVE from '@hackbuild/drives';",
     // the drives wasm, inlined so the yard starts from file:// with no fetch
     "import { wasmBytes as DRIVES_WASM } from '@hackbuild/drives/inline';",

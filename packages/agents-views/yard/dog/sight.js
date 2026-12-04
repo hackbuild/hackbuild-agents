@@ -132,7 +132,8 @@ function sense(t) {
     p.conf = vis ? 1 : novelty;
     p.net = Math.max(0, p.net - 0.02);
   }
-  for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) delete percepts[k];
+  // a treat that is gone takes its looming track with it; a new treat may reuse the id
+  for (const k in percepts) if (k.startsWith('treat') && !treats[+k.slice(5)]) { delete percepts[k]; if (LOOM && loomIds.has(k)) LOOM.forget(loomIds.get(k)); }
   // the human out the gate is no longer in view. A hidden squirrel keeps its last sighting: the dog
   // watches where it went, and the scenario goldens were recorded on that (applying this to every
   // percept changed scent-trail, stroll-squirrel and both phone nudges, measured)
