@@ -4,6 +4,19 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.9, agents-views 0.3.4, 2026-12-04
+
+- yard: the senses pane read the removed puff array and threw on every
+  draw in 0.3.3; it reads the field's puff count. The boot check now
+  opens every pane (14 page errors on 0.3.3, 0 on 0.3.4, measured).
+- senses: a trail direction multiplies by the reciprocal length, as
+  three's normalize does, so it is the yard's old value to the bit
+  (dividing differs in the last bit on about 45 percent of vectors).
+  `windAngle` keeps the heading at wind speed 0. `stepWith` undoes a
+  throw from a snapshot of the puffs and wind instead of a clone of the
+  trail grid. 101 of 101 scenario runs match, probes checked.
+  0.1.8 and 0.3.3 are deprecated.
+
 ### senses 0.1.8, agents-views 0.3.3, 2026-12-04
 
 - senses: OdourField steps on a host's stream (`stepWith`, in the order

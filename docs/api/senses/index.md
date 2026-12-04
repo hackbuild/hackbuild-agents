@@ -405,6 +405,20 @@ get puffCount(): number;
 
 `number`
 
+##### windAngle
+
+###### Get Signature
+
+```ts
+get windAngle(): number;
+```
+
+The wind's heading in radians, meandering about `windHeading`; kept when the wind speed is 0.
+
+###### Returns
+
+`number`
+
 #### Methods
 
 ##### clearPuffs()

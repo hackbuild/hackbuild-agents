@@ -174,6 +174,7 @@ class OdourField {
   constructor(o: OdourOptions);
   readonly inner: OdourField;
   readonly puffCount: number;
+  readonly windAngle: number;
   clearPuffs(): void;
   concentration(x: number, z: number): number;
   decayTrail(elapsed: number, halflife: number): void;
