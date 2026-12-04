@@ -21,7 +21,8 @@ const ORG = (() => {
   const S = (x = 0) => ({ x, v: 0, a: 0 });
   // random numbers: seeded stream for personality, RNG for moment to moment noise
   function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const hash = s => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  const open01 = (r = RNG) => { for (;;) { const u = r(); if (u > 0) return u; } };
   function gauss(r = RNG) { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
   // ex-Gaussian: Normal(mu, sigma) plus Exponential(tau), mean mu + tau
   const exg = (mu, sigma, tau) => Math.max(0.02, mu + sigma * gauss() - tau * Math.log(1 - RNG()));
@@ -31,21 +32,21 @@ const ORG = (() => {
   function vonMises(k) {
     if (k < 1e-6) return (RNG() * 2 - 1) * Math.PI;
     const a = 1 + Math.sqrt(1 + 4 * k * k), b = (a - Math.sqrt(2 * a)) / (2 * k), r = (1 + b * b) / (2 * b);
-    for (;;) { const z = Math.cos(Math.PI * RNG()), f = (1 + r * z) / (r + z), c = k * (r - f), u = RNG();
-      if (c * (2 - c) - u > 0 || Math.log(c / u) + 1 - c >= 0) return (RNG() < 0.5 ? -1 : 1) * Math.acos(f); }
+    for (;;) { const z = Math.cos(Math.PI * RNG()), f = (1 + r * z) / (r + z), c = k * (r - f), u = open01();
+      if (c * (2 - c) - u > 0 || Math.log(c / u) + 1 - c >= 0) return (RNG() < 0.5 ? -1 : 1) * Math.acos(Math.min(1, Math.max(-1, f))); }
   }
-  const poisson = rate => -Math.log(1 - RNG()) / Math.max(rate, 1e-6);
+  const poisson = rate => -Math.log(1 - RNG()) / Math.max(rate, 1e-12);
   // gamma (Marsaglia and Tsang) and lognormal samplers
-  function gamma(k, th) { if (k < 1) return gamma(k + 1, th) * Math.pow(RNG(), 1 / k); const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = gauss(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = RNG(); if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v * th; } }
+  function gamma(k, th) { if (k < 1) return gamma(k + 1, th) * Math.pow(open01(), 1 / k); const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = gauss(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = open01(); if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v * th; } }
   const lognorm = (median, sigma) => Math.exp(Math.log(median) + sigma * gauss());
   // Ornstein-Uhlenbeck with the exact discrete update, frame rate independent
   class OU {
     constructor(tau = 1, sigma = 1, mu = 0) { this.tau = tau; this.sigma = sigma; this.mu = mu; this.x = mu + sigma * gauss() * 0.5; }
-    step(dt) { const th = 1 / this.tau, e = Math.exp(-th * dt); this.x = this.mu + (this.x - this.mu) * e + this.sigma * Math.sqrt(1 - e * e) * gauss(); return this.x; }
+    step(dt) { const e = Math.exp(-dt / Math.max(this.tau, 1e-9)); this.x = this.mu + (this.x - this.mu) * e + this.sigma * Math.sqrt(1 - e * e) * gauss(); return this.x; }
   }
   // summed octaves of OU: an approximately 1/f drift with no visible period, unit variance
   class Pink {
-    constructor(tau0 = 0.4, oct = 6) { this.o = []; for (let k = 0; k < oct; k++) this.o.push(new OU(tau0 * Math.pow(2, k), 1 / Math.sqrt(oct))); this.x = 0; }
+    constructor(tau0 = 0.4, oct = 6) { this.o = []; for (let k = 0; k < Math.max(1, oct); k++) this.o.push(new OU(tau0 * Math.pow(2, k), 1 / Math.sqrt(Math.max(1, oct)))); this.x = 0; }
     step(dt) { let s = 0; for (const o of this.o) s += o.step(dt); this.x = s; return s; }
   }
   // offset inertialization over a set of three.js bones: call capture() at a transition, apply(dt) after the new pose is written
