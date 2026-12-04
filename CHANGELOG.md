@@ -4,6 +4,30 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### agents-views 0.3.0, 2026-12-03
+
+- yard, aligned first: the kernel's Ornstein Uhlenbeck step is
+  exp(-dt / tau) (it was exp(-(1 / tau) dt), a last bit difference),
+  von Mises and gamma skip a zero draw and von Mises clamps its acos,
+  the Poisson rate floor is 1e-12, the seed hash reads UTF-16 units and
+  pink noise keeps at least one octave. No scenario row, probe or event
+  moved. A dog name with a character outside the basic multilingual
+  plane (an emoji) now hashes to another temperament, age and hearing
+  error on first boot or a rename; saved settings keep theirs.
+- yard: the organic kernel (springs, decay, minimum jerk, OU and pink
+  noise, the samplers, the seeded stream and the hash) is
+  @hackbuild/organic, a new optional peer, with the yard's fast springs
+  and its one random stream; PoseInert and the 0.02 s floor on reaction
+  times stay in the yard. Run side by side on one seeded stream the two
+  kernels agree on 1,684,016 values to the bit, and all 76 scenario runs
+  match (measured). Step 6 of moving the yard onto the libraries.
+- The yard entry needs @hackbuild/organic now, which npm does not
+  install for an optional peer, so this is a minor release. Its
+  @hackbuild peers are pinned exactly (motion-net 0.2.4, gait 0.1.4,
+  organic 0.1.4, tunables 0.1.2, senses 0.1.5, drives 0.1.9, cameras
+  0.1.3, weights 0.1.4): a later release of one of them that changed a
+  draw order would otherwise change the yard unseen.
+
 ### drives 0.1.9, agents-views 0.2.15, 2026-12-03
 
 - drives: MemoryStream carries the host's own data beside each memory

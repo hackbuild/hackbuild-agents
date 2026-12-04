@@ -21,7 +21,7 @@ npm install @hackbuild/agents-views @hackbuild/drives @virgilvox/hackbuild-ui
 
 `@virgilvox/hackbuild-ui` (0.10 or 0.11) is a peer: the views write its classes and never style themselves, so load its `hackbuild.css` on the page. `vue` (3.5 or later) is an optional peer, needed only for the `@hackbuild/agents-views/vue` entry. @hackbuild/drives is what the quick start feeds the views; @hackbuild/cameras gives the eye card its `FirstPerson` eye. Neither is a dependency of this package.
 
-The `@hackbuild/agents-views/yard` entry needs `three` (0.186 or 0.187, its WebGPU build) and @hackbuild/motion-net, gait, tunables, senses, drives, cameras and weights, all optional peers so the small views install without them. The host passes the physics core (`@dimforge/rapier3d-compat`) and the models.
+The `@hackbuild/agents-views/yard` entry needs `three` (0.186 or 0.187, its WebGPU build) and @hackbuild/motion-net, gait, organic, tunables, senses, drives, cameras and weights, all optional peers so the small views install without them. The host passes the physics core (`@dimforge/rapier3d-compat`) and the models.
 
 ## Exports
 
