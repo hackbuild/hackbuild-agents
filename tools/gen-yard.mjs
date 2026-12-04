@@ -72,6 +72,7 @@ export function yardSource() {
     "import { OrbitControls } from 'three/addons/controls/OrbitControls.js';",
     "import * as HMN from '@hackbuild/motion-net';",
     "import * as HGAIT from '@hackbuild/gait';",
+    "import * as HORG from '@hackbuild/organic';",
     "import * as HTUNE from '@hackbuild/tunables';",
     "import * as HSENSE from '@hackbuild/senses';",
     "import * as HDRIVE from '@hackbuild/drives';",

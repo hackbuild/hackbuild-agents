@@ -3,52 +3,22 @@
 // Noise and latency models: exact Ornstein-Uhlenbeck steps, summed OU octaves for pink idle drift,
 // ex-Gaussian reaction times, truncated power law steps with von Mises turns.
 const ORG = (() => {
-  const hl2d = h => 4 * Math.LN2 / (h + 1e-5);
-  const nexp = x => 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-  // exact critically damped spring of a scalar state {x, v} toward goal
-  function spring(s, goal, hl, dt) {
-    const y = hl2d(hl) / 2, j0 = s.x - goal, j1 = s.v + j0 * y, e = nexp(y * dt);
-    s.x = e * (j0 + j1 * dt) + goal; s.v = e * (s.v - j1 * y * dt); return s.x;
-  }
-  // character velocity spring: state {x, v, a}, the velocity eases toward vGoal; returns x
-  function vspring(s, vGoal, hl, dt) {
-    const y = hl2d(hl) / 2, j0 = s.v - vGoal, j1 = s.a + j0 * y, e = nexp(y * dt);
-    s.x = e * ((-j1) / (y * y) + (-j0 - j1 * dt) / y) + j1 / (y * y) + j0 / y + vGoal * dt + s.x;
-    s.v = e * (j0 + j1 * dt) + vGoal; s.a = e * (s.a - j1 * y * dt); return s.x;
-  }
-  // decay an offset {x, v} to zero, the inertialization core
-  function decay(s, hl, dt) { const y = hl2d(hl) / 2, j1 = s.v + s.x * y, e = nexp(y * dt); s.x = e * (s.x + j1 * dt); s.v = e * (s.v - j1 * y * dt); return s.x; }
-  const S = (x = 0) => ({ x, v: 0, a: 0 });
-  // random numbers: seeded stream for personality, RNG for moment to moment noise
-  function mulberry(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-  const hash = s => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
-  const open01 = (r = RNG) => { for (;;) { const u = r(); if (u > 0) return u; } };
-  function gauss(r = RNG) { let u = 0, v = 0; while (u === 0) u = r(); while (v === 0) v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-  // ex-Gaussian: Normal(mu, sigma) plus Exponential(tau), mean mu + tau
-  const exg = (mu, sigma, tau) => Math.max(0.02, mu + sigma * gauss() - tau * Math.log(1 - RNG()));
-  // truncated power law step length, exponent mu in (1, 3]
-  const levy = (lmin, mu, lmax) => Math.min(lmax, lmin * Math.pow(1 - RNG(), -1 / (mu - 1)));
-  // von Mises turn angle (Best and Fisher 1979)
-  function vonMises(k) {
-    if (k < 1e-6) return (RNG() * 2 - 1) * Math.PI;
-    const a = 1 + Math.sqrt(1 + 4 * k * k), b = (a - Math.sqrt(2 * a)) / (2 * k), r = (1 + b * b) / (2 * b);
-    for (;;) { const z = Math.cos(Math.PI * RNG()), f = (1 + r * z) / (r + z), c = k * (r - f), u = open01();
-      if (c * (2 - c) - u > 0 || Math.log(c / u) + 1 - c >= 0) return (RNG() < 0.5 ? -1 : 1) * Math.acos(Math.min(1, Math.max(-1, f))); }
-  }
-  const poisson = rate => -Math.log(1 - RNG()) / Math.max(rate, 1e-12);
-  // gamma (Marsaglia and Tsang) and lognormal samplers
-  function gamma(k, th) { if (k < 1) return gamma(k + 1, th) * Math.pow(open01(), 1 / k); const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d); for (;;) { let x, v; do { x = gauss(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = open01(); if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v * th; } }
-  const lognorm = (median, sigma) => Math.exp(Math.log(median) + sigma * gauss());
-  // Ornstein-Uhlenbeck with the exact discrete update, frame rate independent
-  class OU {
-    constructor(tau = 1, sigma = 1, mu = 0) { this.tau = tau; this.sigma = sigma; this.mu = mu; this.x = mu + sigma * gauss() * 0.5; }
-    step(dt) { const e = Math.exp(-dt / Math.max(this.tau, 1e-9)); this.x = this.mu + (this.x - this.mu) * e + this.sigma * Math.sqrt(1 - e * e) * gauss(); return this.x; }
-  }
-  // summed octaves of OU: an approximately 1/f drift with no visible period, unit variance
-  class Pink {
-    constructor(tau0 = 0.4, oct = 6) { this.o = []; for (let k = 0; k < Math.max(1, oct); k++) this.o.push(new OU(tau0 * Math.pow(2, k), 1 / Math.sqrt(Math.max(1, oct)))); this.x = 0; }
-    step(dt) { let s = 0; for (const o of this.o) s += o.step(dt); this.x = s; return s; }
-  }
+  // the scalar kernel is @hackbuild/organic: the yard runs its fast springs (exact = false) and draws every
+  // sample from its one stream, RNG; the reaction time floor of 0.02 s stays here
+  const hl2d = HORG.halflifeToDamping, nexp = HORG.fastNegexp, S = HORG.springState;
+  const spring = (s, goal, hl, dt) => HORG.spring(s, goal, hl, dt, false);
+  const vspring = (s, vGoal, hl, dt) => HORG.velocitySpring(s, vGoal, hl, dt, false);
+  const decay = (s, hl, dt) => HORG.decay(s, hl, dt, false);
+  const mulberry = HORG.seededRng, hash = HORG.hashSeed, smp = HORG.sample;
+  const gauss = (r = RNG) => smp.gauss(r);
+  const exg = (mu, sigma, tau) => Math.max(0.02, smp.exGaussian(mu, sigma, tau, RNG));
+  const levy = (lmin, mu, lmax) => smp.truncatedPowerLaw(lmin, mu, lmax, RNG);
+  const vonMises = k => smp.vonMises(k, RNG);
+  const poisson = rate => smp.poissonGap(rate, RNG);
+  const gamma = (k, th) => smp.gamma(k, th, RNG);
+  const lognorm = (median, sigma) => smp.logNormal(median, sigma, RNG);
+  class OU extends HORG.OU { constructor(tau = 1, sigma = 1, mu = 0) { super(tau, sigma, mu, RNG); } }
+  class Pink extends HORG.Pink { constructor(tau0 = 0.4, oct = 6) { super(tau0, oct, RNG); } }
   // offset inertialization over a set of three.js bones: call capture() at a transition, apply(dt) after the new pose is written
   class PoseInert {
     constructor(bones, posBone) {
@@ -90,8 +60,7 @@ const ORG = (() => {
       if (this.posBone) { this.pp2.copy(this.pp); this.pp.copy(this.posBone.position); }
     }
   }
-  // minimum jerk profile, tau in 0..1
-  const mj = t => { t = Math.max(0, Math.min(1, t)); return t * t * t * (10 - 15 * t + 6 * t * t); };
+  const mj = HORG.minimumJerk;
   return { spring, vspring, decay, S, hl2d, nexp, mulberry, hash, gauss, exg, levy, vonMises, poisson, gamma, lognorm, OU, Pink, PoseInert, mj };
 })();
 
