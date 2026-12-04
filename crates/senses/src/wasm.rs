@@ -214,8 +214,63 @@ impl Loom {
     }
 }
 
+/// A JS function that returns a uniform number in [0, 1): the host's own stream.
+#[wasm_bindgen]
+extern "C" {
+    pub type Draw;
+    #[wasm_bindgen(method, catch, js_name = call)]
+    fn call_with(this: &Draw, ctx: &JsValue) -> Result<f64, JsValue>;
+}
+
+/// The host's stream. A throw is kept and later draws give 0.5, so the
+/// step finishes; the caller then restores the state and rethrows.
+struct JsDraw<'a>(&'a Draw, Option<JsValue>);
+impl agent_rng::Rng for JsDraw<'_> {
+    fn next_f64(&mut self) -> f64 {
+        if self.1.is_some() {
+            return 0.5;
+        }
+        match self.0.call_with(&JsValue::UNDEFINED) {
+            Ok(v) => v,
+            Err(e) => {
+                self.1 = Some(e);
+                0.5
+            }
+        }
+    }
+}
+
+/// Runs `f` with the host's stream; on a throw the state is put back as it was.
+fn with_draw<S: Clone, T>(
+    s: &mut S,
+    draw: &Draw,
+    f: impl FnOnce(&mut S, &mut JsDraw) -> T,
+) -> Result<T, JsValue> {
+    let saved = s.clone();
+    let mut d = JsDraw(draw, None);
+    let out = f(s, &mut d);
+    match d.1 {
+        Some(e) => {
+            *s = saved;
+            Err(e)
+        }
+        None => Ok(out),
+    }
+}
+
 #[wasm_bindgen]
 pub struct OdourField(Field);
+
+fn odour_sources(sources: &[f64]) -> Vec<Source> {
+    (0..sources.len() / 4)
+        .map(|i| Source {
+            id: sources[i * 4] as usize,
+            x: sources[i * 4 + 1],
+            z: sources[i * 4 + 2],
+            strength: sources[i * 4 + 3],
+        })
+        .collect()
+}
 
 #[wasm_bindgen]
 impl OdourField {
@@ -250,15 +305,23 @@ impl OdourField {
     }
     /// `sources`: id, x, z, strength per source.
     pub fn step(&mut self, dt: f64, sources: &[f64]) {
-        let s: Vec<Source> = (0..sources.len() / 4)
-            .map(|i| Source {
-                id: sources[i * 4] as usize,
-                x: sources[i * 4 + 1],
-                z: sources[i * 4 + 2],
-                strength: sources[i * 4 + 3],
-            })
-            .collect();
-        self.0.step(dt, &s);
+        self.0.step(dt, &odour_sources(sources));
+    }
+    /// `step` drawing from the caller's stream; a throw leaves the field as it was.
+    #[wasm_bindgen(js_name = stepWith)]
+    pub fn step_with(&mut self, dt: f64, sources: &[f64], draw: &Draw) -> Result<(), JsValue> {
+        let s = odour_sources(sources);
+        with_draw(&mut self.0, draw, |f, g| f.step_with(dt, &s, g))
+    }
+    /// Starts the wind's noise again from the caller's stream.
+    #[wasm_bindgen(js_name = startWindWith)]
+    pub fn start_wind_with(&mut self, draw: &Draw) -> Result<(), JsValue> {
+        with_draw(&mut self.0, draw, |f, g| f.start_wind_with(g))
+    }
+    /// Multiplies the whole trail by `k`, for a host that works out its own decay factor.
+    #[wasm_bindgen(js_name = scaleTrail)]
+    pub fn scale_trail(&mut self, k: f64) {
+        self.0.scale_trail(k);
     }
     #[wasm_bindgen(js_name = clearPuffs)]
     pub fn clear_puffs(&mut self) {

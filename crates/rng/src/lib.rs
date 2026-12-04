@@ -107,8 +107,9 @@ impl Ou {
         let x = mu + sigma * gauss(rng) * 0.5;
         Ou { tau, sigma, mu, x }
     }
+    /// One exact step; the decay is exp(-dt / tau), as @hackbuild/organic's OU computes it.
     pub fn step<R: Rng + ?Sized>(&mut self, dt: f64, rng: &mut R) -> f64 {
-        let e = libm::exp(-(1.0 / self.tau) * dt);
+        let e = libm::exp(-dt / self.tau.max(1e-9));
         self.x =
             self.mu + (self.x - self.mu) * e + self.sigma * libm::sqrt(1.0 - e * e) * gauss(rng);
         self.x

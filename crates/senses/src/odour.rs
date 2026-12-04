@@ -63,6 +63,26 @@ pub struct Source {
 
 const HASH_CELL: f64 = 2.0;
 
+/// The length of (a, b) as the browser's Math.hypot computes it (each scaled by
+/// the larger, a compensated sum, then the root times the larger), which differs
+/// from a correctly rounded root in the last bit for (3, 3) and (2, 3), so a trail
+/// direction matches a host's to the bit.
+fn js_hypot(a: f64, b: f64) -> f64 {
+    let m = a.abs().max(b.abs());
+    if m == 0.0 {
+        return 0.0;
+    }
+    let (mut sum, mut comp) = (0.0f64, 0.0f64);
+    for v in [a.abs() / m, b.abs() / m] {
+        let summand = v * v - comp;
+        let pre = sum + summand;
+        comp = (pre - sum) - summand;
+        sum = pre;
+    }
+    libm::sqrt(sum) * m
+}
+
+#[derive(Clone)]
 pub struct OdourField {
     pub cfg: OdourConfig,
     rng: Mulberry32,
@@ -123,6 +143,11 @@ impl OdourField {
     pub fn wind(&self) -> (f64, f64) {
         self.wind_v
     }
+    /// Starts the wind's noise again from the caller's stream (one Gaussian, two draws), for a host that
+    /// made its wind noise on its own stream at load.
+    pub fn start_wind_with(&mut self, rng: &mut dyn Rng) {
+        self.wind_ou = Ou::new(25.0, 0.6, 0.0, rng);
+    }
     pub fn clear_puffs(&mut self) {
         self.px.clear();
         self.pz.clear();
@@ -136,8 +161,16 @@ impl OdourField {
     /// One plume step: the wind meanders, each source emits at a rate of
     /// `puff_rate * sqrt(strength)`, puffs advect with per puff turbulence.
     pub fn step(&mut self, dt: f64, sources: &[Source]) {
+        let mut r = self.rng.clone();
+        self.step_with(dt, sources, &mut r);
+        self.rng = r;
+    }
+    /// [`OdourField::step`] drawing from the caller's stream instead of its
+    /// own: the wind's noise, then per new puff its two offsets and the two
+    /// noises it starts with, then per puff from the last its two noise steps.
+    pub fn step_with(&mut self, dt: f64, sources: &[Source], rng: &mut dyn Rng) {
         let c = self.cfg;
-        self.wind_a = c.wind_heading + self.wind_ou.step(dt, &mut self.rng) * c.meander * 2.0;
+        self.wind_a = c.wind_heading + self.wind_ou.step(dt, rng) * c.meander * 2.0;
         self.wind_v = (
             libm::cos(self.wind_a) * c.wind,
             libm::sin(self.wind_a) * c.wind,
@@ -150,11 +183,11 @@ impl OdourField {
             while self.acc[s.id] >= 1.0 {
                 self.acc[s.id] -= 1.0;
                 if self.px.len() < c.max_puffs {
-                    let x = s.x + range(-0.05, 0.05, &mut self.rng);
-                    let z = s.z + range(-0.05, 0.05, &mut self.rng);
+                    let x = s.x + range(-0.05, 0.05, rng);
+                    let z = s.z + range(-0.05, 0.05, rng);
                     let sig = 0.25 * (c.wind + 0.2);
-                    let tx = Ou::new(0.8, sig, 0.0, &mut self.rng);
-                    let tz = Ou::new(0.8, sig, 0.0, &mut self.rng);
+                    let tx = Ou::new(0.8, sig, 0.0, rng);
+                    let tz = Ou::new(0.8, sig, 0.0, rng);
                     self.px.push(x);
                     self.pz.push(z);
                     self.age.push(0.0);
@@ -167,9 +200,9 @@ impl OdourField {
         let mut keep = vec![true; self.px.len()];
         for i in (0..self.px.len()).rev() {
             self.age[i] += dt;
-            let vx = self.wind_v.0 + self.tx[i].step(dt, &mut self.rng);
+            let vx = self.wind_v.0 + self.tx[i].step(dt, rng);
             self.px[i] += vx * dt;
-            let vz = self.wind_v.1 + self.tz[i].step(dt, &mut self.rng);
+            let vz = self.wind_v.1 + self.tz[i].step(dt, rng);
             self.pz[i] += vz * dt;
             if self.age[i] > c.puff_life
                 || self.px[i].abs() > c.bounds
@@ -241,20 +274,27 @@ impl OdourField {
         // the widest puff reaches 3 sqrt(0.0025 + 0.03 life) metres (1.95 m at 14 s, computed)
         let reach = 3.0 * libm::sqrt(0.0025 + 0.03 * self.cfg.puff_life);
         let r = libm::ceil(reach / HASH_CELL) as isize;
-        let mut c = 0.0;
+        // the near puffs, summed in the order they were made, so the sum is the one a plain loop over the list gives
+        let mut near: Vec<u32> = Vec::new();
         for j in (cz - r).max(0)..=(cz + r).min(n - 1) {
             for i in (cx - r).max(0)..=(cx + r).min(n - 1) {
                 let cell = (j * n + i) as usize;
-                for k in self.hash_start[cell]..self.hash_start[cell + 1] {
-                    let p = self.hash_items[k as usize] as usize;
-                    let s2 = 0.0025 + 0.03 * self.age[p];
-                    let dx = x - self.px[p];
-                    let dz = z - self.pz[p];
-                    let d2 = dx * dx + dz * dz;
-                    if d2 < 9.0 * s2 {
-                        c += self.mass[p] * 0.012 / s2 * libm::exp(-d2 / (2.0 * s2));
-                    }
-                }
+                near.extend_from_slice(
+                    &self.hash_items
+                        [self.hash_start[cell] as usize..self.hash_start[cell + 1] as usize],
+                );
+            }
+        }
+        near.sort_unstable();
+        let mut c = 0.0;
+        for p in near {
+            let p = p as usize;
+            let s2 = 0.0025 + 0.03 * self.age[p];
+            let dx = x - self.px[p];
+            let dz = z - self.pz[p];
+            let d2 = dx * dx + dz * dz;
+            if d2 < 9.0 * s2 {
+                c += self.mass[p] * 0.012 / s2 * libm::exp(-d2 / (2.0 * s2));
             }
         }
         c
@@ -282,7 +322,10 @@ impl OdourField {
     /// Fades the trail by `elapsed / halflife` halvings (any time unit, the
     /// same for both; the legacy simulator uses game minutes, halflife 45).
     pub fn decay_trail(&mut self, elapsed: f64, halflife: f64) {
-        let k = libm::pow(0.5, elapsed / halflife);
+        self.scale_trail(libm::pow(0.5, elapsed / halflife));
+    }
+    /// Multiplies the whole trail by `k`, for a host that works out its own decay factor.
+    pub fn scale_trail(&mut self, k: f64) {
         for v in self.trail.iter_mut() {
             *v = (*v as f64 * k) as f32;
         }
@@ -329,7 +372,7 @@ impl OdourField {
         let (mut sx, mut sz) = (0.0, 0.0);
         for (dx, dz, t) in cells {
             let w = t - mt;
-            let l = libm::hypot(dx, dz);
+            let l = js_hypot(dx, dz);
             let l = if l == 0.0 { 1.0 } else { l };
             sx += w * dx / l;
             sz += w * dz / l;
@@ -738,5 +781,73 @@ mod tests {
         }
         assert_eq!(&modes[..2], &[TrackMode::Decide, TrackMode::Trail]);
         assert!(pos.0 > 2.0, "followed toward +x, at {pos:?}");
+    }
+
+    #[test]
+    fn js_hypot_is_the_browser_value_and_concentration_sums_in_list_order() {
+        // V8's Math.hypot for the grid offsets where it differs from a rounded root (measured in node 22)
+        assert_eq!(super::js_hypot(3.0, 3.0), 4.242640687119286);
+        assert_eq!(super::js_hypot(-2.0, 3.0), 3.6055512754639896);
+        assert_eq!(super::js_hypot(0.0, 0.0), 0.0);
+        let mut f = OdourField::new(OdourConfig::default(), 5);
+        let srcs = [
+            Source {
+                id: 0,
+                x: 1.0,
+                z: -1.0,
+                strength: 1.0,
+            },
+            Source {
+                id: 1,
+                x: -2.0,
+                z: 0.5,
+                strength: 0.6,
+            },
+        ];
+        for _ in 0..900 {
+            f.step(1.0 / 60.0, &srcs);
+        }
+        assert!(f.puff_count() > 50);
+        for &(x, z) in &[(1.3, -0.4), (0.0, 0.0), (-1.5, 0.9), (3.0, 2.0)] {
+            let mut plain = 0.0;
+            for p in 0..f.puff_count() {
+                let s2 = 0.0025 + 0.03 * f.age[p];
+                let (dx, dz) = (x - f.px[p], z - f.pz[p]);
+                let d2 = dx * dx + dz * dz;
+                if d2 < 9.0 * s2 {
+                    plain += f.mass[p] * 0.012 / s2 * libm::exp(-d2 / (2.0 * s2));
+                }
+            }
+            assert_eq!(f.puff_concentration(x, z).to_bits(), plain.to_bits());
+        }
+    }
+
+    #[test]
+    fn a_caller_stream_steps_the_plume_as_its_own_seed_would() {
+        let srcs = [Source {
+            id: 0,
+            x: 0.5,
+            z: 0.5,
+            strength: 1.0,
+        }];
+        let mut own = OdourField::new(OdourConfig::default(), 11);
+        let mut host = OdourField::new(OdourConfig::default(), 99);
+        // the host's field is made from seed 99, so its wind noise starts elsewhere: give both the same start
+        host.wind_ou = own.wind_ou.clone();
+        let mut stream = own.rng.clone();
+        for _ in 0..300 {
+            own.step(1.0 / 60.0, &srcs);
+            host.step_with(1.0 / 60.0, &srcs, &mut stream);
+        }
+        assert_eq!(
+            own.puffs().iter().map(|v| v.to_bits()).collect::<Vec<_>>(),
+            host.puffs().iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+        );
+        // the host field's own stream did not move: it still gives what a fresh field of seed 99 would
+        let mut fresh = OdourField::new(OdourConfig::default(), 99);
+        assert_eq!(
+            host.rng.next_f64().to_bits(),
+            fresh.rng.next_f64().to_bits()
+        );
     }
 }

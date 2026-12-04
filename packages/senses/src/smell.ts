@@ -55,10 +55,21 @@ export class OdourField {
   setPuffRate(rate: number): void {
     this.inner.setPuffRate(rate);
   }
-  step(dt: number, sources: OdourSource[]): void {
+  private pack(sources: OdourSource[]): Float64Array {
     if (this.buf.length !== sources.length * 4) this.buf = new Float64Array(sources.length * 4);
     sources.forEach((s, i) => this.buf.set([s.id, s.x, s.z, s.strength], i * 4));
-    this.inner.step(dt, this.buf);
+    return this.buf;
+  }
+  step(dt: number, sources: OdourSource[]): void {
+    this.inner.step(dt, this.pack(sources));
+  }
+  /**
+   * `step` drawing from `rng`, a stream the host shares with its other systems, in the order the wind's
+   * noise, then per new puff its two offsets and its two starting noises, then per puff from the last
+   * its two noise steps. A throw from `rng` leaves the field as it was.
+   */
+  stepWith(rng: Rng, dt: number, sources: OdourSource[]): void {
+    this.inner.stepWith(dt, this.pack(sources), rng);
   }
   clearPuffs(): void {
     this.inner.clearPuffs();
@@ -78,6 +89,14 @@ export class OdourField {
   /** Fades the trail by `elapsed / halflife` halvings. */
   decayTrail(elapsed: number, halflife: number): void {
     this.inner.decayTrail(elapsed, halflife);
+  }
+  /** Starts the wind's noise again from `rng` (one Gaussian, two draws), for a host that made its wind on its own stream. */
+  startWindWith(rng: Rng): void {
+    this.inner.startWindWith(rng);
+  }
+  /** Multiplies the whole trail by `k`, for a host that works out its own decay factor. */
+  scaleTrail(k: number): void {
+    this.inner.scaleTrail(k);
   }
   trailDirection(x: number, z: number, prev?: { x: number; z: number }): { x: number; z: number } | null {
     const r = this.inner.trailDirection(x, z, prev?.x ?? Number.NaN, prev?.z ?? Number.NaN);

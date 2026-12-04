@@ -26,7 +26,8 @@ const attention = {
       if (!p.vis) continue; const k = want[p.kind] ?? (p.kind === 'treat' ? 1.2 + brain.d.hunger : 0.2);
       sal.biasPoint(p.pos, k * 0.6);
     }
-    // inhibition of return lives in the library as world directions, so it survives head turns; the list here is for the panel
+    // inhibition of return lives in the library as world directions, so it survives head turns; this list mirrors it for
+    // readers (the attention scenario probes its length)
     this.ior = this.ior.filter(o => o.until > now);
     this.map = sal.update(img, EW, EH, now, eyeCamArray());
     this.lastFrame = now;
@@ -90,11 +91,17 @@ function loomCheck(dt) {
 // ---------- nose: intermittent puff plume plus a decaying ground trail ----------
 // Celani, Villermaux and Vergassola 2014: odor arrives as whiffs and blanks; whiffs keep the animal surging upwind,
 // a loss of signal starts crosswind casting. Sniffs at 4 to 7 Hz in bouts recurring about once a second (Craven 2010).
-const wind = { a: 0.4, ou: new ORG.OU(25, 0.6), v: V3() };
-const puffs = []; const TG = 64, TGS = 34, trail = new Float32Array(TG * TG), trailT = new Float32Array(TG * TG).fill(-1e9);
-const tgi = (x, z) => { const i = Math.floor((x + TGS / 2) / TGS * TG), j = Math.floor((z + TGS / 2) / TGS * TG); return i < 0 || j < 0 || i >= TG || j >= TG ? -1 : j * TG + i; };
-function trailDeposit(x, z, amt, who) { if (who === 'dog') return; const i = tgi(x, z); if (i >= 0) { trail[i] = Math.min(trail[i] + amt, 3); trailT[i] = now; } }
-let trailDecayT = 0, puffAcc = {};
+// The puffs, the wind and the ground trail are @hackbuild/senses OdourField, stepped on the yard's stream; its wind
+// noise starts here from RNG, where the yard's own did. wind holds the heading and velocity for the panel.
+const TG = 64, TGS = 34;
+const ODOUR = new HSENSE.OdourField({ rng: () => 0.5, size: TGS, cells: TG, maxPuffs: 600, puffLife: 14, bounds: 17, windHeading: 0.4 });
+ODOUR.startWindWith(RNG);
+ENV.dispose(() => ODOUR.free());
+const wind = { a: 0.4, v: V3() };
+const odourIds = new Map();
+const odourId = id => { let k = odourIds.get(id); if (k === undefined) { k = odourIds.size; odourIds.set(id, k); } return k; };
+function trailDeposit(x, z, amt, who) { if (who === 'dog') return; ODOUR.deposit(x, z, amt, now); }
+let trailDecayT = 0;
 function scentSources() {
   const S = [{ id: 'bowl', x: BOWL.x, z: BOWL.z, s: Math.max(foodAmt, 0.12) * 1.2 }];
   for (const tr of treats) { const p = bodyPos(tr); S.push({ id: 'treat', x: p.x, z: p.z, s: 1.3 }); }
@@ -105,30 +112,23 @@ function scentSources() {
   return S;
 }
 function plumeTick(dt) {
-  if (!ON('L.plume')) { puffs.length = 0; return; }
-  // wind direction meanders as a slow OU process
-  wind.a = 0.4 + wind.ou.step(dt) * TV('W.meander') * 2; const ws = TV('W.wind'); wind.v.set(Math.cos(wind.a) * ws, 0, Math.sin(wind.a) * ws);
-  for (const s of scentSources()) {
-    puffAcc[s.id] = (puffAcc[s.id] || 0) + dt * TV('Se.puffs') * Math.sqrt(s.s);
-    while (puffAcc[s.id] >= 1) { puffAcc[s.id] -= 1; if (puffs.length < 600) puffs.push({ x: s.x + rnd(-0.05, 0.05), z: s.z + rnd(-0.05, 0.05), age: 0, m: s.s, tx: new ORG.OU(0.8, 0.25 * (ws + 0.2)), tz: new ORG.OU(0.8, 0.25 * (ws + 0.2)) }); }
-  }
-  for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.age += dt; p.x += (wind.v.x + p.tx.step(dt)) * dt; p.z += (wind.v.z + p.tz.step(dt)) * dt; if (p.age > 14 || Math.abs(p.x) > 17 || Math.abs(p.z) > 17) puffs.splice(i, 1); }
+  if (!ON('L.plume')) { ODOUR.clearPuffs(); return; }
+  // wind direction meanders as a slow OU process; puffs ride it with their own turbulence
+  ODOUR.setWind(TV('W.wind'), TV('W.meander')); ODOUR.setPuffRate(TV('Se.puffs'));
+  ODOUR.stepWith(RNG, dt, scentSources().map(s => ({ id: odourId(s.id), x: s.x, z: s.z, strength: s.s })));
+  const wv = ODOUR.wind(); wind.v.set(wv.x, 0, wv.z); wind.a = Math.atan2(wv.z, wv.x);
   // squirrel and human feet lay ground trails; trails fade with a game time halflife
   if (sq.visible && RNG() < dt * 6) trailDeposit(sq.position.x, sq.position.z, 0.6, 'squirrel');
   if (HUM.ready && HUM.v > 0.3 && RNG() < dt * 2) trailDeposit(HUM.pos.x, HUM.pos.z, 0.25, 'you');
-  trailDecayT += dt; if (trailDecayT > 0.5) { const k = Math.pow(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail')); for (let i = 0; i < trail.length; i++) trail[i] *= k; trailDecayT = 0; }
+  trailDecayT += dt; if (trailDecayT > 0.5) { ODOUR.scaleTrail(Math.pow(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail'))); trailDecayT = 0; }
 }
-// direction of travel along a trail: weight nearby cells by how much fresher they are than average
+// direction of travel along a trail: nearby cells weighted by how much fresher they are than average
 function trailDir(p, prev) {
-  const cs = TGS / TG, cx = Math.floor((p.x + TGS / 2) / cs), cz = Math.floor((p.z + TGS / 2) / cs); let sx = 0, sz = 0, mt = 0, n = 0; const cells = [];
-  for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) { const i = cx + dx, j = cz + dz; if (i < 0 || j < 0 || i >= TG || j >= TG) continue; const k = j * TG + i; if (trail[k] < 0.03) continue; cells.push([dx, dz, trailT[k]]); mt += trailT[k]; n++; }
-  if (n < 3) return null; mt /= n;
-  for (const [dx, dz, t] of cells) { const w = (t - mt), l = Math.hypot(dx, dz) || 1; sx += w * dx / l; sz += w * dz / l; }
-  let d = V3(sx, 0, sz); if (d.lengthSq() < 1e-6) return null; d.normalize();
-  if (prev && d.dot(prev) < -0.2) d = prev.clone(); return d;
+  const d = ODOUR.trailDirection(p.x, p.z, prev ? { x: prev.x, z: prev.z } : undefined);
+  return d ? V3(d.x, 0, d.z) : null;
 }
-function puffConc(x, z) { let c = 0; for (const p of puffs) { const s2 = 0.0025 + 0.03 * p.age, dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 < 9 * s2) c += p.m * 0.012 / s2 * Math.exp(-d2 / (2 * s2)); } return c; }
-function groundConc(x, z) { const i = tgi(x, z); return i < 0 ? 0 : trail[i] * 0.5; }
+const puffConc = (x, z) => ODOUR.puffConcentration(x, z);
+const groundConc = (x, z) => ODOUR.groundConcentration(x, z);
 // what the dog smells where it stands: the stronger of the field under its body and at its nose,
 // and with `reach` the ground one step around the nose as well, as a sniffing sweep covers. A
 // chase stops the body about 0.75 m short of the squirrel's trail at its tree (measured), so the
@@ -233,6 +233,7 @@ puffViz.count = 0; puffViz.frustumCulled = false; puffViz.renderOrder = 2; scene
 function puffDraw() {
   const on = $('showPuffs') && $('showPuffs').checked && ON('L.plume'); puffViz.visible = on; if (!on) return;
   const o = tmpObj; let n = 0;
-  for (const p of puffs) { const s = Math.sqrt(0.0025 + 0.03 * p.age); o.position.set(p.x, H(p.x, p.z) + 0.12, p.z); o.rotation.set(0, 0, 0); o.scale.set(s, s * 0.35, s); o.updateMatrix(); puffViz.setMatrixAt(n++, o.matrix); }
+  const P = ODOUR.puffs();
+  for (let k = 0; k < P.length; k += 4) { const p = { x: P[k], z: P[k + 1], age: P[k + 2] }, s = Math.sqrt(0.0025 + 0.03 * p.age); o.position.set(p.x, H(p.x, p.z) + 0.12, p.z); o.rotation.set(0, 0, 0); o.scale.set(s, s * 0.35, s); o.updateMatrix(); puffViz.setMatrixAt(n++, o.matrix); }
   puffViz.count = n; puffViz.instanceMatrix.needsUpdate = true;
 }

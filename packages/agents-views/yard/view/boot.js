@@ -55,7 +55,7 @@ $('showSal').onchange = e => { attention.show = e.target.checked; };
       setTimeout(() => { if ($('netOn').checked) loadNet(); }, 1500);
       setTimeout(() => { if (ON('L.neural')) nnLoadUI(); }, 2600);
     }
-    window.__hackle = { HUM, startTask, humThink, humSnap, Voice, vlm, vlmLoad, think, dog, brain, motor, percepts, net, throwBall, ball: () => ball, tossTreat, camera, controls, setCam: m => setCamMode(m), setEyeWho, V3, squirrel, spawnSquirrel, NG, NR, TUNE, CLOCK, attention, ORG, sniff, puffs, wind, applyPreset, startShake, humPoint, trail, time: () => now };
+    window.__hackle = { HUM, startTask, humThink, humSnap, Voice, vlm, vlmLoad, think, dog, brain, motor, percepts, net, throwBall, ball: () => ball, tossTreat, camera, controls, setCam: m => setCamMode(m), setEyeWho, V3, squirrel, spawnSquirrel, NG, NR, TUNE, CLOCK, attention, ORG, sniff, odour: ODOUR, wind, applyPreset, startShake, humPoint, time: () => now };
     ENV.ready(window.__hackle);
   } catch (e) { console.error(e); $('load').classList.add('is-err'); $('loadNote').textContent = 'the yard failed to start: ' + String(e.message).toLowerCase(); ENV.fail(e); }
 })();

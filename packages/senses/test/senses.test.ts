@@ -133,6 +133,34 @@ describe("saliency parity with the legacy attention arithmetic", () => {
   });
 });
 
+describe("plume on a host's stream", () => {
+  it("draws in the documented order, survives a throwing stream, and scales its trail", () => {
+    let n = 0;
+    const base = seededRng(3);
+    const counted = () => (n++, base());
+    const f = new OdourField({ rng: seededRng(1), puffRate: 60 });
+    const src = [{ id: 0, x: 0, z: 0, strength: 1 }];
+    // one step at 60 puffs a second for 1/60 s: the wind noise (2), one new puff (2 offsets, 2 noises of 2), its two steps (2 each)
+    f.stepWith(counted, 1 / 60, src);
+    expect(n).toBe(2 + 1 * (2 + 4) + 1 * 4);
+    n = 0;
+    f.stepWith(counted, 1 / 60, src);
+    // two puffs now step: 2 + 6 + 2 * 4
+    expect(n).toBe(2 + 6 + 8);
+    const before = Array.from(f.puffs());
+    expect(() =>
+      f.stepWith(() => {
+        throw new Error("no draw");
+      }, 1 / 60, src),
+    ).toThrow("no draw");
+    expect(Array.from(f.puffs())).toEqual(before);
+    f.deposit(1, 1, 2, 0);
+    const g0 = f.groundConcentration(1, 1);
+    f.scaleTrail(0.5);
+    expect(f.groundConcentration(1, 1)).toBeCloseTo(g0 / 2, 6);
+  });
+});
+
 describe("plume parity with the legacy nose", () => {
   it("replays puff positions from the same seeded stream", () => {
     // reference: legacy plumeTick for one source, transcribed, on the stream the field seeds from
