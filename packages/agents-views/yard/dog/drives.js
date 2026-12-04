@@ -14,6 +14,11 @@ ENV.dispose(() => DRIVES.free());
 const SLEEP = new HDRIVE.Sleep({ rng: () => 0.5 });
 const sleepShape = () => SLEEP.configure({ nrem: TV('S.nrem'), rem: TV('S.rem'), wake: TV('S.wake') });
 ENV.dispose(() => SLEEP.free());
+// the memory stream is the library's MemoryStream, each memory carrying the yard's own record (its sim time and
+// event), and a cortex goal is the library's GoalBoost: +0.35 on one act until it expires
+const MEMORY = new HDRIVE.MemoryStream({ capacity: 60 });
+ENV.dispose(() => MEMORY.free());
+const GOAL = new HDRIVE.GoalBoost(0.35);
 Object.assign(brain, {
   memory(id) { const p = percepts[id]; return p && p.seen > -1e8 ? p : null; },
   driveD(h) { driveShape(); return DRIVES.distance(fullDrives(h)); },
@@ -61,7 +66,6 @@ Object.assign(brain, {
     if (!this.visits.has(cell) || now - this.visits.get(cell) > 60) d.curiosity = clamp(d.curiosity - 0.04, 0, 1);
     this.visits.set(cell, now);
     const sp = percepts.squirrel; if (sp && sp.vis) d.prey = clamp(d.prey + dt * 0.8 * (1 + 0.2 * (org ? PT('aggression') : 0)), 0, 1);
-    if (this.cortexGoal && this.cortexGoal.until < now) this.cortexGoal = null;
     this.utilities();
     this.choose(dt);
     this.t += dt;

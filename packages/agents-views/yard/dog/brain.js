@@ -21,7 +21,7 @@ const brain = {
   cur: 'idle', t: 0, sub: '', subT: 0, v: 0.25, a: 0.35,
   d: { hunger: 0.35, fatigue: 0.15, play: 0.5, social: 0.4, curiosity: 0.5, prey: 0 },
   util: {}, goal: null, goalT: 0, cmd: null, trial: null, sayT: 0, line: '...',
-  W: {}, N: {}, al: {}, offer: {}, mem: [], imp: 0, visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
+  W: {}, N: {}, al: {}, offer: {}, mem: [], visits: new Map(), barkT: 0, startle: 0, sleepWake: 0,
   bond: 0.5, Sp: 0.25, stage: 'awake', hyp: [], pending: null, dwell: 0, done: false, begRel: { n: 2, ok: 1 }, prevD: {}, negT: -99,
   speedMul() { return (this.cur === 'sleep' ? 0.6 : 1) * (1 - this.d.fatigue * 0.35) * (this.v < -0.3 ? 0.85 : 1) * (ON('L.organic') ? 1 + 0.08 * PT('activity') : 1); },
   init() {
@@ -44,16 +44,18 @@ const brain = {
   },
   V(c, a) { return (this.W[c] ? this.W[c][a] : 0) - (this.N[c] ? this.N[c][a] : 0); },
   say(s, dur = 2.5) { if (!s) return; this.line = s; this.sayT = dur; },
-  remember(txt, imp) { this.mem.unshift({ t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }); if (this.mem.length > 60) this.mem.pop(); this.imp += imp; },
+  // brain.mem is the stream's records, newest first, refreshed after every change
+  remember(txt, imp) { const m = { t: now, h: CLOCK.day * 24 + CLOCK.h, txt, imp, ev: EV.n }; MEMORY.add(txt, imp, m.h, m); this.mem = MEMORY.items().map(x => x.data); },
   // memory stream retrieval: recency (0.995 per game hour) plus importance plus relevance to what is in view (Park et al. 2023)
-  recall(vis, k = 60) { const hNow = CLOCK.day * 24 + CLOCK.h; return this.mem.map(m => ({ m, s: Math.pow(0.995, hNow - m.h) + m.imp / 6 + (vis.some(v => m.txt.includes(v)) ? 0.5 : 0) })).sort((a, b) => b.s - a.s).slice(0, k); },
-  forgetMemory(m) { const i = this.mem.indexOf(m); if (i >= 0) this.mem.splice(i, 1); },
-  forgetAll() { this.mem.length = 0; this.lastRecall = null; },
+  recall(vis, k = 60) { return MEMORY.rank(CLOCK.day * 24 + CLOCK.h, vis, k).map(r => ({ m: r.item.data, s: r.score })); },
+  forgetMemory(m) { const i = this.mem.indexOf(m); if (i >= 0 && MEMORY.remove(i)) this.mem = MEMORY.items().map(x => x.data); },
+  forgetAll() { MEMORY.clear(); this.mem = []; this.lastRecall = null; },
   // the importance summed since the cortex last thought, and its reset when it starts thinking
-  reflected() { this.imp = 0; },
+  get imp() { return MEMORY.pendingImportance; },
+  reflected() { MEMORY.pendingImportance = 0; },
   // a goal from the cortex: +0.35 on that act's utility until it expires
-  setGoal(b, seconds) { this.cortexGoal = { b, until: now + seconds }; },
-  goalNow() { return this.cortexGoal && !(this.cortexGoal.until < now) ? this.cortexGoal : null; },
+  setGoal(b, seconds) { GOAL.set(b, now, seconds, 'the cortex asked for it'); },
+  goalNow() { const g = GOAL.current(now); return g ? { b: g.id, until: g.until } : null; },
   set(b, why = '') {
     // read only taps: the why, which path chose it, and an act event caused by the pending choice
     const kind = this.kindNext || 'top', cause = this.causeNext || null; this.kindNext = null; this.causeNext = null;

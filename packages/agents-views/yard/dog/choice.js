@@ -54,7 +54,7 @@ Object.assign(brain, {
     U.obey = this.cmd && this.cmd.action !== 'none' ? 0.97 : 0;
     U.confused = this.cmd && this.cmd.action === 'none' ? 0.97 : 0;
     U.shake = U.appease = U.stretch = 0;
-    if (this.cortexGoal && U[this.cortexGoal.b] !== undefined) U[this.cortexGoal.b] += 0.35;
+    GOAL.apply(now, U);
     for (const b of BEH) U[b] = U[b] === undefined || !isFinite(U[b]) ? 0 : Math.max(0, U[b]);
     if (this.cur === 'fetch' && (ball.held || this.sub === 'drop' || (percepts.ball && percepts.ball.vis && percepts.ball.speed > 0.5))) U.fetch += 0.3;
     // he left through the gate: nobody to bring the ball to, so fetch ends and waiting at the door can win
