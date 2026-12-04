@@ -1,6 +1,6 @@
 {
   "about": "gzip level 9 bytes (measured) per published file; CI fails when a file moves more than 5 percent from its row. Rewrite with node tools/lint-packages.mjs --update-budget after a reviewed change.",
-  "measured": "2026-12-03",
+  "measured": "2026-12-04",
   "margin": 0.05,
   "packages": {
     "@hackbuild/cameras": {
@@ -20,9 +20,9 @@
       "main: dist/index.js bundled": 8840
     },
     "@hackbuild/senses": {
-      "main: dist/index.js bundled": 72440,
-      "dist/wasm/senses_bg.wasm": 46529,
-      "dist/senses.iife.js": 72570
+      "main: dist/index.js bundled": 77599,
+      "dist/wasm/senses_bg.wasm": 49869,
+      "dist/senses.iife.js": 77732
     },
     "@hackbuild/tunables": {
       "main: dist/index.js bundled": 2402,

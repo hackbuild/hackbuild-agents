@@ -533,6 +533,24 @@ x, z, age, mass per puff
 
 `Float64Array`
 
+##### scaleTrail()
+
+```ts
+scaleTrail(k): void;
+```
+
+Multiplies the whole trail by `k`, for a host that works out its own decay factor.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `k` | `number` |
+
+###### Returns
+
+`void`
+
 ##### setPuffRate()
 
 ```ts
@@ -566,6 +584,24 @@ setWind(speed, meander): void;
 
 `void`
 
+##### startWindWith()
+
+```ts
+startWindWith(rng): void;
+```
+
+Starts the wind's noise again from `rng` (one Gaussian, two draws), for a host that made its wind on its own stream.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
+
+###### Returns
+
+`void`
+
 ##### step()
 
 ```ts
@@ -576,6 +612,32 @@ step(dt, sources): void;
 
 | Parameter | Type |
 | ------ | ------ |
+| `dt` | `number` |
+| `sources` | [`OdourSource`](#odoursource)[] |
+
+###### Returns
+
+`void`
+
+##### stepWith()
+
+```ts
+stepWith(
+   rng, 
+   dt, 
+   sources
+): void;
+```
+
+`step` drawing from `rng`, a stream the host shares with its other systems, in the order the wind's
+noise, then per new puff its two offsets and its two starting noises, then per puff from the last
+its two noise steps. A throw from `rng` leaves the field as it was.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `rng` | [`Rng`](#rng) |
 | `dt` | `number` |
 | `sources` | [`OdourSource`](#odoursource)[] |
 

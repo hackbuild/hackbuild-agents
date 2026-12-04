@@ -182,9 +182,12 @@ class OdourField {
   groundConcentration(x: number, z: number): number;
   puffConcentration(x: number, z: number): number;
   puffs(): Float64Array;
+  scaleTrail(k: number): void;
   setPuffRate(rate: number): void;
   setWind(speed: number, meander: number): void;
+  startWindWith(rng: Rng): void;
   step(dt: number, sources: OdourSource[]): void;
+  stepWith(rng: Rng, dt: number, sources: OdourSource[]): void;
   trail(): Float32Array;
   trailDirection(x: number, z: number, prev?: { x: number; z: number }): { x: number; z: number } | null;
   wind(): { x: number; z: number };

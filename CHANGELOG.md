@@ -4,6 +4,29 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.8, agents-views 0.3.3, 2026-12-04
+
+- senses: OdourField steps on a host's stream (`stepWith`, in the order
+  the wind's noise, each new puff's offsets and noises, each puff's two
+  steps from the last), starts its wind from one (`startWindWith`) and
+  takes a host's decay factor (`scaleTrail`); a throw leaves the field
+  as it was. A concentration now sums the near puffs in the order they
+  were made (the spatial hash had its own order), and a trail
+  direction's cell distances are computed the way the browser's
+  Math.hypot computes them, which is not a correctly rounded root at
+  (3, 3) or (2, 3). The OU noise decays by exp(-dt / tau), as
+  @hackbuild/organic's does; at the plume's time constants and steps
+  the two forms give the same bits.
+- yard: the scent plume, the wind and the ground trail are the
+  library's OdourField on the yard's stream. Public, owner seed and
+  neural runs match to the bit with probes checked; three owner runs
+  (reunion-errand, choice-argmax, memory-goal) keep every row, probe and
+  event and move only their hash, because Rust's exp and V8's Math.exp
+  differ in the last bit on about 7 in 20,000 concentration queries
+  (measured); those three were recorded again. A puff rate of 0.9
+  differs in scent-trail and fetch-roundtrip. Step 7c of moving the yard
+  onto the libraries.
+
 ### senses 0.1.7, agents-views 0.3.2, 2026-12-03
 
 - senses: Saliency takes its gain live (`setGain`); `cameraLook` says
