@@ -24,6 +24,7 @@ export class MemoryStream<T = undefined> {
   constructor(o: { capacity?: number; decay?: number } = {}) {
     assertReady(PKG);
     this.capacity = o.capacity ?? 60;
+    if (!Number.isInteger(this.capacity) || this.capacity < 0) throw new Error(`${PKG}: memory capacity ${String(this.capacity)} is not a whole number of memories`);
     this.inner = new w.MemoryStream(this.capacity, o.decay ?? Number.NaN);
   }
   /** Adds a memory at the front; the oldest past `capacity` is dropped. `data` rides along (a time, an event id). */

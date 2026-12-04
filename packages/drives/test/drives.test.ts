@@ -575,6 +575,8 @@ describe("learner, sleep and memory", () => {
     expect(m.length).toBe(0);
     expect(m.items()).toEqual([]);
     expect(m.pendingImportance).toBe(1);
+    expect(() => new MemoryStream({ capacity: 2.5 })).toThrow("not a whole number");
+    expect(() => new MemoryStream({ capacity: -1 })).toThrow("not a whole number");
   });
 });
 
