@@ -576,6 +576,22 @@ impl MemoryStream {
     pub fn pending_importance(&self) -> f64 {
         self.0.pending_importance
     }
+    #[wasm_bindgen(setter, js_name = pendingImportance)]
+    pub fn set_pending_importance(&mut self, v: f64) {
+        self.0.pending_importance = v;
+    }
+    /// Every memory's score, newest first.
+    pub fn scores(&self, hour: f64, cues: Vec<String>) -> Vec<f64> {
+        let c: Vec<&str> = cues.iter().map(String::as_str).collect();
+        self.0.scores(hour, &c)
+    }
+    /// Forgets the memory at `index`, newest first; false when there is none.
+    pub fn remove(&mut self, index: usize) -> bool {
+        self.0.remove(index)
+    }
+    pub fn clear(&mut self) {
+        self.0.clear();
+    }
     #[wasm_bindgen(js_name = shouldReflect)]
     pub fn should_reflect(&mut self, budget: f64) -> bool {
         self.0.should_reflect(budget)

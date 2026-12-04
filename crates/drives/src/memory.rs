@@ -61,6 +61,26 @@ impl MemoryStream {
                 0.0
             }
     }
+    /// Every memory's score, newest first.
+    pub fn scores(&self, hour: f64, cues: &[&str]) -> Vec<f64> {
+        self.items
+            .iter()
+            .map(|m| self.score(m, hour, cues))
+            .collect()
+    }
+    /// Forgets the memory at `index` (newest first); false when there is none.
+    pub fn remove(&mut self, index: usize) -> bool {
+        if index < self.items.len() {
+            self.items.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+    /// Forgets every memory; the importance sum stays.
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
     /// The `k` best memories, highest score first; ties keep the newer.
     pub fn retrieve(&self, hour: f64, cues: &[&str], k: usize) -> Vec<&Memory> {
         let mut s: Vec<(f64, usize)> = self
@@ -107,5 +127,31 @@ mod tests {
             m.add("x", 0.1, k as f64);
         }
         assert_eq!(m.len(), 60);
+    }
+
+    #[test]
+    fn scores_match_retrieve_and_forgetting_removes_one() {
+        let mut m = MemoryStream::new(60);
+        m.add("a squirrel", 1.0, 0.0);
+        m.add("a treat", 3.0, 5.0);
+        m.add("the gate", 0.5, 9.0);
+        let s = m.scores(10.0, &["treat"]);
+        assert_eq!(s.len(), 3);
+        // newest first: the gate, the treat, the squirrel
+        assert_eq!(s[1], libm::pow(0.995, 5.0) + 0.5 + 0.5);
+        assert_eq!(m.retrieve(10.0, &["treat"], 1)[0].text, "a treat");
+        assert!(m.remove(1));
+        assert!(!m.remove(5));
+        assert_eq!(
+            m.items()
+                .iter()
+                .map(|x| x.text.as_str())
+                .collect::<Vec<_>>(),
+            ["the gate", "a squirrel"]
+        );
+        let p = m.pending_importance;
+        m.clear();
+        assert!(m.is_empty());
+        assert_eq!(m.pending_importance, p);
     }
 }

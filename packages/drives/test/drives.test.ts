@@ -552,6 +552,30 @@ describe("learner, sleep and memory", () => {
     expect(m.retrieve(30, ["squirrel"], 2)).toEqual(["my human came home", "saw a squirrel"]);
     expect(m.shouldReflect(5)).toBe(true);
   });
+
+  it("memory keeps the host's data beside each memory through capacity, forgetting and clearing", () => {
+    const m = new MemoryStream<{ t: number }>({ capacity: 3 });
+    for (let k = 0; k < 5; k++) m.add("m" + k, k, k, { t: k * 10 });
+    expect(m.items().map((x) => [x.text, x.importance, x.hour, x.data.t])).toEqual([["m4", 4, 4, 40], ["m3", 3, 3, 30], ["m2", 2, 2, 20]]);
+    // scores in item order, ranking by them with the data still attached
+    const r = m.rank(5, ["m2"]);
+    // m2 carries the cue: 0.995^3 + 2/6 + 0.5 = 1.818 over m4's 0.995 + 4/6 = 1.662 (computed)
+    expect(r.map((x) => [x.item.text, x.item.data.t])).toEqual([["m2", 20], ["m4", 40], ["m3", 30]]);
+    expect(r[1]?.score).toBeCloseTo(0.995 ** 1 + 4 / 6, 12);
+    expect(r.map((x) => x.index)).toEqual([2, 0, 1]);
+    expect(m.remove(1)).toBe(true);
+    expect(m.remove(7)).toBe(false);
+    expect(m.remove(-1)).toBe(false);
+    expect(m.items().map((x) => x.data.t)).toEqual([40, 20]);
+    m.pendingImportance = 0;
+    expect(m.shouldReflect(0.5)).toBe(false);
+    m.add("m5", 1, 6, { t: 60 });
+    expect(m.pendingImportance).toBe(1);
+    m.clear();
+    expect(m.length).toBe(0);
+    expect(m.items()).toEqual([]);
+    expect(m.pendingImportance).toBe(1);
+  });
 });
 
 describe("task gating and scheduling (stale completion flags and blocking layers in earlier builds)", () => {
