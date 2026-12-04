@@ -15,7 +15,7 @@ import { opt, PKG, type Vec3 } from "./common.js";
  */
 export type CameraArray = Float64Array;
 
-/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive). */
+/** A camera at a point looking along yaw (0 is +Z) and pitch (up positive), both radians; `fov` is the vertical field of view in degrees, as three's camera holds it. */
 export function cameraLook(pos: Vec3, yaw: number, pitch: number, fov: number, aspect: number, near = 0.05, far = 100): CameraArray {
   assertReady(PKG);
   return w.cameraLook(pos.x, pos.y, pos.z, yaw, pitch, fov, aspect, near, far);
@@ -76,6 +76,10 @@ export class Saliency {
   }
   map(): Float32Array {
     return this.inner.map();
+  }
+  /** Sets the gain on the summed channels, as a host that tunes it live does. */
+  setGain(gain: number): void {
+    this.inner.setGain(gain);
   }
   /** Top down bias for the next update: `weight * exp(-d^2 / 6)` around the point's projection. */
   biasPoint(p: Vec3, weight: number): void {

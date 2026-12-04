@@ -132,6 +132,11 @@ impl Saliency {
     pub fn map(&self) -> Vec<f32> {
         self.0.map().to_vec()
     }
+    /// Sets the gain on the summed channels, as a host that tunes it live does.
+    #[wasm_bindgen(js_name = setGain)]
+    pub fn set_gain(&mut self, gain: f64) {
+        self.0.cfg.gain = gain;
+    }
     #[wasm_bindgen(js_name = biasPoint)]
     pub fn bias_point(&mut self, x: f64, y: f64, z: f64, weight: f64) {
         self.0.bias_point(Vec3::new(x, y, z), weight);

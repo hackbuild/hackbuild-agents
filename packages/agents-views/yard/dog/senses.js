@@ -2,37 +2,33 @@
 // Itti, Koch and Niebur 1998: center surround on a pyramid, the N() normalization, winner take all, inhibition of return.
 // Dogs: red green is dropped (dichromat), blue yellow kept, motion weighted highest.
 const SW = 80, SH = 40;
+// The map is @hackbuild/senses Saliency (the same pyramid, N() and channel weights, matched to the bit on the dog's
+// eye frames); the yard gives it the frame, the eye camera, the top down bias and the inhibition of return, and keeps
+// the fixation shift (its dwell and jitter draw from RNG).
+let SAL = null;
+const salience = () => SAL || (SAL = new HSENSE.Saliency({ rng: () => 0.5, gain: TV('Se.sal') }));
+ENV.dispose(() => SAL && SAL.free());
+// the eye camera as the library reads it: position, its right, up and back axes, vertical fov in degrees
+const eyeCamArray = (() => {
+  const out = new Float64Array(16), nr = (a, b, c, o) => { const l = Math.hypot(a, b, c); out[o] = a / l; out[o + 1] = b / l; out[o + 2] = c / l; };
+  return () => { eyeCam.updateMatrixWorld(); const e = eyeCam.matrixWorld.elements; out[0] = e[12]; out[1] = e[13]; out[2] = e[14]; nr(e[0], e[1], e[2], 3); nr(e[4], e[5], e[6], 6); nr(e[8], e[9], e[10], 9); out[12] = eyeCam.fov; out[13] = eyeCam.aspect; out[14] = eyeCam.near; out[15] = eyeCam.far; return out; };
+})();
 const attention = {
-  map: new Float32Array((SW / 2) * (SH / 2)), prevI: null, ior: [], focusP: null, focusT: 0, nextShift: 0, show: false, lastFrame: -1, label: '',
-  levels(src, w, h) { const L = [{ d: src, w, h }]; for (let k = 0; k < 4; k++) { const p = L[L.length - 1], nw = Math.max(1, p.w >> 1), nh = Math.max(1, p.h >> 1), o = new Float32Array(nw * nh); for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const x0 = x * 2, y0 = y * 2, x1 = Math.min(x0 + 1, p.w - 1), y1 = Math.min(y0 + 1, p.h - 1); o[y * nw + x] = (p.d[y0 * p.w + x0] + p.d[y0 * p.w + x1] + p.d[y1 * p.w + x0] + p.d[y1 * p.w + x1]) / 4; } L.push({ d: o, w: nw, h: nh }); } return L; },
-  // feature map at level 1 from center levels 1,2 and surrounds c+2, c+3, sampled at level 1 resolution
-  csMap(L) { const W = L[1].w, Hh = L[1].h, out = new Float32Array(W * Hh); const smp = (l, u, v) => { const x = clamp(Math.floor(u * l.w), 0, l.w - 1), y = clamp(Math.floor(v * l.h), 0, l.h - 1); return l.d[y * l.w + x]; };
-    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const u = (x + 0.5) / W, v = (y + 0.5) / Hh; let s = 0; for (const c of [1, 2]) for (const dd of [2, 3]) { if (c + dd >= L.length) continue; s += Math.abs(smp(L[c], u, v) - smp(L[c + dd], u, v)); } out[y * W + x] = s; } return out; },
-  N(m, W, Hh) { let mx = 0; for (const v of m) mx = Math.max(mx, v); if (mx < 1e-6) return m.fill(0); for (let i = 0; i < m.length; i++) m[i] /= mx;
-    let sum = 0, n = 0; for (let y = 1; y < Hh - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, v = m[i]; if (v < 0.999 && v > 0.05 && v >= m[i - 1] && v >= m[i + 1] && v >= m[i - W] && v >= m[i + W]) { sum += v; n++; } }
-    const mb = n ? sum / n : 0, k = (1 - mb) * (1 - mb); for (let i = 0; i < m.length; i++) m[i] *= k; return m; },
+  map: new Float32Array((SW / 2) * (SH / 2)), ior: [], focusP: null, focusT: 0, nextShift: 0, show: false, lastFrame: -1, label: '',
   update() {
     if (!ON('L.salience') || !dog.ready) return;
-    const img = rawCtx.getImageData(0, 0, EW, EH).data, I = new Float32Array(SW * SH), BY = new Float32Array(SW * SH), sx = EW / SW, sy = EH / SH;
-    for (let y = 0; y < SH; y++) for (let x = 0; x < SW; x++) { const i = (Math.floor(y * sy) * EW + Math.floor(x * sx)) * 4, r = img[i] / 255, g = img[i + 1] / 255, b = img[i + 2] / 255; I[y * SW + x] = (r + g + b) / 3; BY[y * SW + x] = b - (r + g) / 2; }
-    const M = new Float32Array(SW * SH); if (this.prevI) for (let i = 0; i < M.length; i++) M[i] = Math.abs(I[i] - this.prevI[i]) * 4; this.prevI = I;
-    const E = new Float32Array(SW * SH); for (let y = 1; y < SH - 1; y++) for (let x = 1; x < SW - 1; x++) { const i = y * SW + x; E[i] = Math.hypot(I[i + 1] - I[i - 1], I[i + SW] - I[i - SW]); }
-    const W = SW / 2, Hh = SH / 2, cs = d => this.N(this.csMap(this.levels(d, SW, SH)), W, Hh);
-    const mI = cs(I), mB = cs(BY), mE = cs(E), mM = this.N(this.levels(M, SW, SH)[1].d.slice(), W, Hh);
-    const S = this.map, g = TV('Se.sal');
-    for (let i = 0; i < S.length; i++) S[i] = g * (mI[i] + 0.7 * mB[i] + 0.6 * mE[i] + 1.7 * mM[i]);
+    const sal = salience(); sal.setGain(TV('Se.sal'));
+    const img = rawCtx.getImageData(0, 0, EW, EH).data;
     // top down: the drives raise what matters, projected into the eye image
     const want = { you: 0.4 + brain.d.social + (brain.bond || 0.5) * 0.5, ball: brain.d.play * 1.4, squirrel: brain.d.prey * 2 + 0.6, bowl: brain.d.hunger * 0.8, bone: brain.d.play * 0.5 };
     this.want = want;
     for (const p of Object.values(percepts)) {
       if (!p.vis) continue; const k = want[p.kind] ?? (p.kind === 'treat' ? 1.2 + brain.d.hunger : 0.2);
-      const v = tmpV[0].copy(p.pos).project(eyeCam); if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;
-      const cx = (v.x + 1) / 2 * W, cy = (1 - v.y) / 2 * Hh; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const d2 = (x - cx) ** 2 + (y - cy) ** 2; S[y * W + x] += k * 0.6 * Math.exp(-d2 / 6); }
+      sal.biasPoint(p.pos, k * 0.6);
     }
-    // inhibition of return, stored as world directions so it survives head turns
-    const eye = eyeCam.position;
+    // inhibition of return lives in the library as world directions, so it survives head turns; the list here is for the panel
     this.ior = this.ior.filter(o => o.until > now);
-    for (const o of this.ior) { const v = tmpV[1].copy(eye).add(o.dir).project(eyeCam); if (v.z > 1) continue; const cx = (v.x + 1) / 2 * W, cy = (1 - v.y) / 2 * Hh, r = W / 6; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const d2 = (x - cx) ** 2 + (y - cy) ** 2; if (d2 < r * r) S[y * W + x] *= 0.15 + 0.85 * d2 / (r * r); } }
+    this.map = sal.update(img, EW, EH, now, eyeCamArray());
     this.lastFrame = now;
     if (now > this.nextShift) this.shift();
   },
@@ -50,6 +46,7 @@ const attention = {
     if (!best) { const t = dir.y < -0.02 ? (eyeCam.position.y - 0.05) / -dir.y : 6; best = eyeCam.position.clone().addScaledVector(dir, Math.min(t, 8)); lab = 'something'; }
     this.focusP = best; this.label = lab; this.focusT = now;
     this.ior.push({ dir: best.clone().sub(eyeCam.position).normalize(), until: now + TV('Se.ior') * (0.7 + RNG() * 0.6) });
+    { const o = this.ior[this.ior.length - 1]; salience().inhibit(o.dir, o.until); }
     // orienting cascade: ears first, then the head, the body only if it is far round and the dog is idle
     dog.earPerk = Math.max(dog.earPerk, 0.4 + 0.3 * brain.a);
   },

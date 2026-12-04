@@ -1,6 +1,6 @@
 {
   "name": "@hackbuild/agents-views",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Views that bind the agents packages to the hackbuild-ui class layer: the behaviour, utility and drive bars, the cues by acts associations table, the eye inset, and Yard, the dog simulator's stage and rack as one view. Each small view ships as a Vue component and as a custom element.",
   "type": "module",
   "license": "MIT",
@@ -49,7 +49,7 @@
     "@hackbuild/gait": "0.1.4",
     "@hackbuild/organic": "0.1.4",
     "@hackbuild/tunables": "0.1.2",
-    "@hackbuild/senses": "0.1.6",
+    "@hackbuild/senses": "0.1.7",
     "@hackbuild/drives": "0.1.9",
     "@hackbuild/cameras": "0.1.3",
     "@hackbuild/weights": "0.1.4"
