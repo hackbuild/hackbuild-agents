@@ -46,7 +46,7 @@ function drawAffectAndSleep(ck) {
 }
 function drawSenses() {
   $('kFocus').textContent = ON('L.salience') ? attention.label || '-' : 'off';
-  $('kWind').textContent = ON('L.plume') ? TV('W.wind').toFixed(1) + ' m/s at ' + Math.round(((wind.a * 180 / Math.PI) % 360 + 360) % 360) + ' deg' : 'off'; $('kPuffs').textContent = puffs.length; $('kLR').textContent = sniff.cL.toFixed(3) + ' / ' + sniff.cR.toFixed(3);
+  $('kWind').textContent = ON('L.plume') ? TV('W.wind').toFixed(1) + ' m/s at ' + Math.round(((wind.a * 180 / Math.PI) % 360 + 360) % 360) + ' deg' : 'off'; $('kPuffs').textContent = ODOUR.puffCount; $('kLR').textContent = sniff.cL.toFixed(3) + ' / ' + sniff.cR.toFixed(3);
   $('sniffSt').textContent = sniff.inBout > 0 ? 'sniffing ' + TV('Se.sniffHz').toFixed(1) + ' Hz' : brain.sn ? brain.sn.mode : '-';
   $('perList').innerHTML = Object.values(percepts).filter(p => p.seen > -1e8).sort((x, y) => y.sal - x.sal).slice(0, 8).map(p => `<div><span class="${p.vis ? 'vis' : ''}">${p.id}${p.net > 0.2 ? ' +net' : ''}</span><span>${p.vis ? 'seen' : 'remembered ' + Math.round(now - p.seen) + 's'}</span><span>${(p.dist || 0).toFixed(1)}m</span></div>`).join('') || '<div><span>nothing yet</span><span></span><span></span></div>';
   if (dog.ready) { const n = headWorld(dog.noseL, tmpV[0]); const s = scentAt(n.x, n.z); $('scentBar').style.width = clamp(s * 100, 0, 100) + '%'; $('scentV').textContent = s.toFixed(2); }

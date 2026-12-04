@@ -116,7 +116,7 @@ function plumeTick(dt) {
   // wind direction meanders as a slow OU process; puffs ride it with their own turbulence
   ODOUR.setWind(TV('W.wind'), TV('W.meander')); ODOUR.setPuffRate(TV('Se.puffs'));
   ODOUR.stepWith(RNG, dt, scentSources().map(s => ({ id: odourId(s.id), x: s.x, z: s.z, strength: s.s })));
-  const wv = ODOUR.wind(); wind.v.set(wv.x, 0, wv.z); wind.a = Math.atan2(wv.z, wv.x);
+  const wv = ODOUR.wind(); wind.v.set(wv.x, 0, wv.z); wind.a = ODOUR.windAngle;
   // squirrel and human feet lay ground trails; trails fade with a game time halflife
   if (sq.visible && RNG() < dt * 6) trailDeposit(sq.position.x, sq.position.z, 0.6, 'squirrel');
   if (HUM.ready && HUM.v > 0.3 && RNG() < dt * 2) trailDeposit(HUM.pos.x, HUM.pos.z, 0.25, 'you');

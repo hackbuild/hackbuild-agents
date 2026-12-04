@@ -133,6 +133,64 @@ describe("saliency parity with the legacy attention arithmetic", () => {
   });
 });
 
+describe("trail direction and wind against the yard's arithmetic", () => {
+  it("a trail direction is the yard's to the bit, three's normalize included", () => {
+    // the yard's trailDir before the library, with three's Vector3.normalize (times the reciprocal of the length)
+    const TG = 64, TGS = 34;
+    const yardDir = (trail: Float32Array, trailT: Float32Array, x: number, z: number, prev: { x: number; z: number } | null) => {
+      const cs = TGS / TG, cx = Math.floor((x + TGS / 2) / cs), cz = Math.floor((z + TGS / 2) / cs);
+      let sx = 0, sz = 0, mt = 0, n = 0;
+      const cells: number[][] = [];
+      for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
+        const i = cx + dx, j = cz + dz;
+        if (i < 0 || j < 0 || i >= TG || j >= TG) continue;
+        const k = j * TG + i;
+        if ((trail[k] as number) < 0.03) continue;
+        cells.push([dx, dz, trailT[k] as number]); mt += trailT[k] as number; n++;
+      }
+      if (n < 3) return null;
+      mt /= n;
+      for (const [dx, dz, t] of cells) { const w = (t as number) - mt, l = Math.hypot(dx as number, dz as number) || 1; sx += (w * (dx as number)) / l; sz += (w * (dz as number)) / l; }
+      if (sx * sx + sz * sz < 1e-6) return null;
+      const inv = 1 / Math.sqrt(sx * sx + sz * sz);
+      const d = { x: sx * inv, z: sz * inv };
+      if (prev && d.x * prev.x + d.z * prev.z < -0.2) return prev;
+      return d;
+    };
+    const r = seededRng(4);
+    let compared = 0;
+    for (let run = 0; run < 40; run++) {
+      const f = new OdourField({ rng: seededRng(run) });
+      const trail = new Float32Array(TG * TG), trailT = new Float32Array(TG * TG).fill(-1e9);
+      let x = -3 + r() * 6, z = -3 + r() * 6;
+      for (let k = 0; k < 30; k++) {
+        x += (r() - 0.3) * 0.6; z += (r() - 0.4) * 0.6;
+        const t = k * 0.7 + r();
+        f.deposit(x, z, 0.4, t);
+        const i = Math.floor((x + TGS / 2) / TGS * TG), j = Math.floor((z + TGS / 2) / TGS * TG);
+        trail[j * TG + i] = Math.min((trail[j * TG + i] as number) + 0.4, 3); trailT[j * TG + i] = t;
+      }
+      for (let q = 0; q < 10; q++) {
+        const px = x + (r() - 0.5) * 2, pz = z + (r() - 0.5) * 2, prev = q % 2 ? { x: r() - 0.5, z: r() - 0.5 } : null;
+        const want = yardDir(trail, trailT, px, pz, prev);
+        const got = f.trailDirection(px, pz, prev ?? undefined);
+        expect(got === null).toBe(want === null);
+        if (got && want) { expect([got.x, got.z]).toEqual([want.x, want.z]); compared++; }
+      }
+    }
+    expect(compared).toBeGreaterThan(100);
+  });
+
+  it("the wind keeps its heading when its speed is 0", () => {
+    const f = new OdourField({ rng: seededRng(2) });
+    f.setWind(0, 0.35);
+    for (let k = 0; k < 120; k++) f.step(1 / 60, []);
+    expect(f.wind()).toEqual({ x: 0, z: 0 });
+    expect(f.windAngle).not.toBe(0.4);
+    expect(Math.abs(f.windAngle - 0.4)).toBeLessThan(1.5);
+  });
+});
+
 describe("plume on a host's stream", () => {
   it("draws in the documented order, survives a throwing stream, and scales its trail", () => {
     let n = 0;
@@ -175,7 +233,8 @@ describe("plume parity with the legacy nose", () => {
         this.x = sigma * gauss(rng) * 0.5;
       }
       step(dt: number) {
-        const e = Math.exp(-(1 / this.tau) * dt);
+        // the decay as @hackbuild/organic and the yard compute it
+        const e = Math.exp(-dt / Math.max(this.tau, 1e-9));
         this.x = this.x * e + this.sigma * Math.sqrt(1 - e * e) * gauss(rng);
         return this.x;
       }

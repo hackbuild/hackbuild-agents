@@ -311,7 +311,22 @@ impl OdourField {
     #[wasm_bindgen(js_name = stepWith)]
     pub fn step_with(&mut self, dt: f64, sources: &[f64], draw: &Draw) -> Result<(), JsValue> {
         let s = odour_sources(sources);
-        with_draw(&mut self.0, draw, |f, g| f.step_with(dt, &s, g))
+        // only what a step changes is kept for the undo, not the whole trail grid
+        let saved = self.0.snapshot();
+        let mut d = JsDraw(draw, None);
+        self.0.step_with(dt, &s, &mut d);
+        match d.1 {
+            Some(e) => {
+                self.0.restore(saved);
+                Err(e)
+            }
+            None => Ok(()),
+        }
+    }
+    /// The wind's heading in radians; kept when the wind speed is 0.
+    #[wasm_bindgen(js_name = windAngle)]
+    pub fn wind_angle(&self) -> f64 {
+        self.0.wind_angle()
     }
     /// Starts the wind's noise again from the caller's stream.
     #[wasm_bindgen(js_name = startWindWith)]

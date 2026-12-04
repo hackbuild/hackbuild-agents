@@ -109,6 +109,10 @@ export class OdourField {
   get puffCount(): number {
     return this.inner.puffCount;
   }
+  /** The wind's heading in radians, meandering about `windHeading`; kept when the wind speed is 0. */
+  get windAngle(): number {
+    return this.inner.windAngle();
+  }
   wind(): { x: number; z: number } {
     const r = this.inner.wind();
     return { x: r[0] as number, z: r[1] as number };

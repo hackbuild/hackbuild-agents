@@ -63,6 +63,20 @@ pub struct Source {
 
 const HASH_CELL: f64 = 2.0;
 
+/// What `OdourField::step` changes, taken by `snapshot` and put back by `restore`.
+pub struct OdourSnapshot {
+    wind_ou: Ou,
+    wind_a: f64,
+    wind_v: (f64, f64),
+    acc: Vec<f64>,
+    px: Vec<f64>,
+    pz: Vec<f64>,
+    age: Vec<f64>,
+    mass: Vec<f64>,
+    tx: Vec<Ou>,
+    tz: Vec<Ou>,
+}
+
 /// The length of (a, b) as the browser's Math.hypot computes it (each scaled by
 /// the larger, a compensated sum, then the root times the larger), which differs
 /// from a correctly rounded root in the last bit for (3, 3) and (2, 3), so a trail
@@ -142,6 +156,38 @@ impl OdourField {
     }
     pub fn wind(&self) -> (f64, f64) {
         self.wind_v
+    }
+    /// The wind's heading in radians, meandering about `wind_heading`; kept when the wind speed is 0.
+    pub fn wind_angle(&self) -> f64 {
+        self.wind_a
+    }
+    /// What `step` changes (puffs, wind, accumulators), for a host that must undo a step; the trail is left out.
+    pub fn snapshot(&self) -> OdourSnapshot {
+        OdourSnapshot {
+            wind_ou: self.wind_ou.clone(),
+            wind_a: self.wind_a,
+            wind_v: self.wind_v,
+            acc: self.acc.clone(),
+            px: self.px.clone(),
+            pz: self.pz.clone(),
+            age: self.age.clone(),
+            mass: self.mass.clone(),
+            tx: self.tx.clone(),
+            tz: self.tz.clone(),
+        }
+    }
+    pub fn restore(&mut self, s: OdourSnapshot) {
+        self.wind_ou = s.wind_ou;
+        self.wind_a = s.wind_a;
+        self.wind_v = s.wind_v;
+        self.acc = s.acc;
+        self.px = s.px;
+        self.pz = s.pz;
+        self.age = s.age;
+        self.mass = s.mass;
+        self.tx = s.tx;
+        self.tz = s.tz;
+        self.rebuild_hash();
     }
     /// Starts the wind's noise again from the caller's stream (one Gaussian, two draws), for a host that
     /// made its wind noise on its own stream at load.
@@ -380,8 +426,10 @@ impl OdourField {
         if sx * sx + sz * sz < 1e-6 {
             return None;
         }
-        let l = libm::sqrt(sx * sx + sz * sz);
-        let d = (sx / l, sz / l);
+        // as three's Vector3.normalize does it: times the reciprocal of the length, which is not the
+        // same bits as dividing on about 45 percent of vectors
+        let inv = 1.0 / libm::sqrt(sx * sx + sz * sz);
+        let d = (sx * inv, sz * inv);
         if let Some(p) = prev
             && d.0 * p.0 + d.1 * p.1 < -0.2
         {
