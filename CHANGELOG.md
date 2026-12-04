@@ -4,6 +4,18 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### senses 0.1.6, agents-views 0.3.1, 2026-12-03
+
+- senses: Looming takes its startle threshold live (`setTau`), for a
+  host that scales it by temperament each frame.
+- yard: looming (time to contact, its gaps, minimum angle and 2.5 s
+  refractory) is the library's Looming; a treat that is gone takes its
+  track with it. The yard now loads the senses wasm, inlined, at boot
+  (its other senses calls were plain TypeScript). All 76 scenario runs
+  match with probes checked (measured); a threshold of half differs in
+  choice-herder and memory-goal. Step 7a of moving the yard onto the
+  libraries.
+
 ### agents-views 0.3.0, 2026-12-03
 
 - yard, aligned first: the kernel's Ornstein Uhlenbeck step is

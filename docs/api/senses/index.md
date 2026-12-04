@@ -84,6 +84,24 @@ observe(
 
 `number` \| `null`
 
+##### setTau()
+
+```ts
+setTau(tau): void;
+```
+
+Sets the startle threshold in seconds, as a host that scales it by temperament does each frame.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `tau` | `number` |
+
+###### Returns
+
+`void`
+
 ***
 
 ### OccupancyGrid

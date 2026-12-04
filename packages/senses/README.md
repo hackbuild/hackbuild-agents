@@ -2,7 +2,7 @@
 
 Perception for simulated animals: saliency, looming, an odour plume and scent tracking, hearing error, field of view vision and an occupancy grid from eye depth, on a Rust core in wasm.
 
-[![npm](https://img.shields.io/npm/v/@hackbuild/senses)](https://www.npmjs.com/package/@hackbuild/senses) [![licence MIT](https://img.shields.io/badge/licence-MIT-blue)](../../LICENSE) ![gzip 72.1 kB measured](https://img.shields.io/badge/gzip-72.1%20kB-blue) ![types included](https://img.shields.io/badge/types-included-blue)
+[![npm](https://img.shields.io/npm/v/@hackbuild/senses)](https://www.npmjs.com/package/@hackbuild/senses) [![licence MIT](https://img.shields.io/badge/licence-MIT-blue)](../../LICENSE) ![gzip 72.3 kB measured](https://img.shields.io/badge/gzip-72.3%20kB-blue) ![types included](https://img.shields.io/badge/types-included-blue)
 
 ## What it does
 
@@ -182,9 +182,9 @@ The attention, nose and hearing follow the public [dog-simulator legacy](https:/
 
 | file | gzip (measured) | ceiling |
 |---|---|---|
-| `dist/index.js` (main entry, imports external) | 72,139 bytes | 75,745 bytes |
-| `dist/wasm/senses_bg.wasm` | 46,483 bytes | 48,807 bytes |
-| `dist/senses.iife.js` (single file build) | 72,268 bytes | 75,881 bytes |
+| `dist/index.js` (main entry, imports external) | 72,278 bytes | 75,891 bytes |
+| `dist/wasm/senses_bg.wasm` | 46,516 bytes | 48,841 bytes |
+| `dist/senses.iife.js` (single file build) | 72,406 bytes | 76,026 bytes |
 
 Measured 2026-12-03 by `node tools/lint-packages.mjs` (gzip level 9) from the packed
 tarball. Generated from `tools/size-budget.json`; CI fails when a file moves more than

@@ -124,6 +124,7 @@ class Looming {
   forget(id: number): void;
   free(): void;
   observe(id: number, size: number, dist: number, now: number): number | null;
+  setTau(tau: number): void;
 }
 ```
 
