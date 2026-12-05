@@ -206,13 +206,14 @@ A point on the ground plane.
 class Steerer {
   constructor(id: string, o?: SteerOptions);
   readonly id: string;
-  readonly o: Required<Omit<SteerOptions, "follow">> & { follow?: string };
+  readonly o: Required<Omit<SteerOptions, "follow" | "waypointReach">> & { follow?: string; waypointReach?: number };
   stalls: number;
   readonly hasGoal: boolean;
   readonly target: { x: number; z: number } | null;
   readonly unreachable: boolean;
   readonly waypointsLeft: number;
   clearGoal(): void;
+  retarget(x: number, z: number): void;
   setGoal(x: number, z: number): void;
   setPath(points: readonly { x: number; z: number }[]): void;
   sideFor(other: string, now: number): number;
@@ -235,6 +236,7 @@ interface SteerOptions {
   stallDist?: number;
   stallWindow?: number;
   stopDist?: number;
+  waypointReach?: number;
   yieldCooldown?: number;
   yieldTimeout?: number;
 }

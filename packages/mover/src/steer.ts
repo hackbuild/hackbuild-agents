@@ -91,6 +91,8 @@ export interface SteerOptions {
   speed?: number;
   /** within this distance of the goal it stops, m (default 0.3) */
   stopDist?: number;
+  /** within this distance of a waypoint it moves on to the next, m (default `stopDist` + 0.1) */
+  waypointReach?: number;
   /** seconds a chosen passing side is kept (the plan: at least 1) */
   holdSide?: number;
   /** neighbours closer than this bend the path (m, surface to surface) */
@@ -142,7 +144,7 @@ const D = {
 
 /** Steering for one agent among others: a held passing side per neighbour, contact constraints, timed yields and a stall detector. */
 export class Steerer {
-  readonly o: Required<Omit<SteerOptions, "follow">> & { follow?: string };
+  readonly o: Required<Omit<SteerOptions, "follow" | "waypointReach">> & { follow?: string; waypointReach?: number };
   private goal: { x: number; z: number } | null = null;
   private waypoints: { x: number; z: number }[] = [];
   private sides = new Map<string, { side: number; until: number }>();
@@ -168,6 +170,18 @@ export class Steerer {
     this.hist = [];
     this.sideWp = null;
     this.goalStalls = 0;
+  }
+  /**
+   * Moves the goal without a reset, for a goal that moves (a spot beside a
+   * walking agent): waypoints, the stall history and the stall count are
+   * kept, so a stall on the way still fires. With no goal it sets one.
+   */
+  retarget(x: number, z: number): void {
+    if (!this.goal) {
+      this.setGoal(x, z);
+      return;
+    }
+    this.goal = { x, z };
   }
   /**
    * A goal reached through waypoints, as `planPath` gives them: the last
@@ -275,7 +289,8 @@ export class Steerer {
     this.hist.push({ t: now, x: self.x, z: self.z });
     while (this.hist.length > 2 && (this.hist[1] as { t: number }).t <= now - o.stallWindow) this.hist.shift();
     let tgt = this.target;
-    while (tgt && this.waypoints.length && Math.hypot(tgt.x - self.x, tgt.z - self.z) < o.stopDist + 0.1) {
+    const reach = o.waypointReach ?? o.stopDist + 0.1;
+    while (tgt && this.waypoints.length && Math.hypot(tgt.x - self.x, tgt.z - self.z) < reach) {
       this.waypoints.shift();
       tgt = this.target;
     }
@@ -403,7 +418,9 @@ export class Steerer {
       dz /= l;
     }
     [dx, dz] = this.constrain(now, dx, dz, gx, gz, self, others, obstacles, ignore);
-    const v = o.speed * Math.min(1, (dist - o.stopDist) / 0.8 + 0.3);
+    // toward a waypoint it slows for the waypoint's reach when one is set, else for the goal's stop
+    const stop = this.waypoints.length && o.waypointReach != null ? o.waypointReach : o.stopDist;
+    const v = o.speed * Math.min(1, (dist - stop) / 0.8 + 0.3);
 
     // stall: a goal, and under stallDist over the window: insert a side waypoint
     let sideWaypoint: { x: number; z: number } | null = null;

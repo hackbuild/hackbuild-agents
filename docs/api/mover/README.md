@@ -30,7 +30,7 @@ new Steerer(id, o?): Steerer;
 | Property | Modifier | Type | Default value |
 | ------ | ------ | ------ | ------ |
 | <a id="property-id"></a> `id` | `readonly` | `string` | `undefined` |
-| <a id="property-o"></a> `o` | `readonly` | `Required`\<`Omit`\<[`SteerOptions`](#steeroptions), `"follow"`\>\> & `object` | `undefined` |
+| <a id="property-o"></a> `o` | `readonly` | `Required`\<`Omit`\<[`SteerOptions`](#steeroptions), `"follow"` \| `"waypointReach"`\>\> & `object` | `undefined` |
 | <a id="property-stalls"></a> `stalls` | `public` | `number` | `0` |
 
 #### Accessors
@@ -103,6 +103,27 @@ Waypoints left before the goal (a stall side waypoint included).
 ```ts
 clearGoal(): void;
 ```
+
+###### Returns
+
+`void`
+
+##### retarget()
+
+```ts
+retarget(x, z): void;
+```
+
+Moves the goal without a reset, for a goal that moves (a spot beside a
+walking agent): waypoints, the stall history and the stall count are
+kept, so a stall on the way still fires. With no goal it sets one.
+
+###### Parameters
+
+| Parameter | Type |
+| ------ | ------ |
+| `x` | `number` |
+| `z` | `number` |
 
 ###### Returns
 
@@ -487,6 +508,7 @@ Speed, clearance, passing side, stall and yield settings of a `Steerer`.
 | <a id="property-stalldist"></a> `stallDist?` | `number` | stall: under `stallDist` m in `stallWindow` s with a goal |
 | <a id="property-stallwindow"></a> `stallWindow?` | `number` | see `stallDist` (s, default 2) |
 | <a id="property-stopdist"></a> `stopDist?` | `number` | within this distance of the goal it stops, m (default 0.3) |
+| <a id="property-waypointreach"></a> `waypointReach?` | `number` | within this distance of a waypoint it moves on to the next, m (default `stopDist` + 0.1) |
 | <a id="property-yieldcooldown"></a> `yieldCooldown?` | `number` | after a timed out yield, no new yield for this long (s) |
 | <a id="property-yieldtimeout"></a> `yieldTimeout?` | `number` | a yield lasts at most this long (s), then the agent goes regardless |
 

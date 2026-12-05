@@ -2,33 +2,27 @@
 // steering and gait
 function humSteer(dt) {
   const m = HUM.motor; let vC = 0, wC = 0;
+  if (m.mode !== 'goto' && HSTEER.hasGoal) HSTEER.clearGoal();
   if (m.mode === 'goto') {
-    // a side waypoint from the stall detector stands in for the goal until he reaches it
     const blocked = !!HA.sit || !!(HA.act && (HA.act.name === 'kneel' || HA.act.name === 'pickup' || HA.act.name === 'crouch') && !HA.act.done);
-    const wp = humStallWaypoint(blocked), tgt = wp || m.target;
-    const to = hv[0].copy(tgt).sub(HUM.pos); to.y = 0; const dist = to.length();
-    if (wp && dist < 0.3) { vC = 0; }
-    else if (dist < m.stopDist && !wp) { m.done = true; if (m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.12 ? clamp(e * 3, -2, 2) : 0; } }
-    else {
-      m.done = false; const dir = to.divideScalar(dist); const av = V3();
-      // his obstacles: everything but his own circle, and the dog unless the dog is his goal
-      const obs = OBST.filter(o => o.kind !== 'you').concat(dist2(m.target, dog.pos) > 1.2 ? dogCircles() : []), near = new Set();
-      for (const o of obs) {
-        const dx = HUM.pos.x - o.x, dz = HUM.pos.z - o.z, dd = Math.hypot(dx, dz) - o.r - 0.3;
-        if (dd < 1.5 && Math.hypot(tgt.x - o.x, tgt.z - o.z) > o.r + 0.4) {
-          const w = (1 / Math.max(dd, 0.05) - 1 / 1.5) * 0.35; av.x += dx / (dd + o.r + 0.3) * w; av.z += dz / (dd + o.r + 0.3) * w;
-          // passing the dog: the side comes from where the dog will be in half a second, and is held for at least 1 s
-          let sd = Math.sign(dir.x * dz - dir.z * dx) || 1;
-          if (o.kind === 'dog') { const lead = dog.v * 0.5, px = dx - Math.sin(dog.yaw) * lead, pz = dz - Math.cos(dog.yaw) * lead; sd = passSide(PASS.hum, o.key, Math.sign(dir.x * pz - dir.z * px) || 1, now); near.add(o.key); }
-          av.x += -dir.z * sd * w * 0.6; av.z += dir.x * sd * w * 0.6;
-        }
-      }
-      for (const k of PASS.hum.keys()) if (!near.has(k)) PASS.hum.delete(k);
-      dir.add(av).normalize();
+    const S = HSTEER;
+    // a new goal resets the steerer; a goal that creeps (a spot beside the moving dog) keeps its stall history
+    if (!S.hasGoal || HS.blocked || HS.task !== HUM.task || Math.hypot(m.target.x - HS.gx, m.target.z - HS.gz) > 0.5) S.setGoal(m.target.x, m.target.z); else S.retarget(m.target.x, m.target.z);
+    HS.gx = m.target.x; HS.gz = m.target.z; HS.blocked = blocked; HS.task = HUM.task;
+    if (blocked) HUM.steerWhy = 'you: held in place';
+    S.o.stopDist = m.stopDist;
+    const to = hv[0].copy(m.target).sub(HUM.pos); to.y = 0; const dist = to.length();
+    // held in place: no steering step (no stall history), he still turns toward the goal and arrives as before
+    const out = blocked ? { mode: dist < m.stopDist ? 'arrived' : 'go', vx: to.x, vz: to.z, why: HUM.steerWhy } : S.update(now, humAgent(), [humAgent(), dogAgent()], yardFootprints(), humIgnore(m.target));
+    if (out && out.mode === 'arrived') { m.done = true; if (m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.12 ? clamp(e * 3, -2, 2) : 0; } }
+    else if (out) {
+      m.done = false;
+      const sp = Math.hypot(out.vx, out.vz), dir = sp > 1e-6 ? V3(out.vx / sp, 0, out.vz / sp) : to.divideScalar(dist || 1);
       const e = wrapA(Math.atan2(dir.x, dir.z) - HUM.yaw);
       wC = clamp(e * 3, -2.4, 2.4);
       vC = m.speed * clamp(Math.cos(e) * 1.3, 0, 1) * clamp((dist - m.stopDist) / 0.8 + 0.2, 0, 1);
       if (Math.abs(e) > 1.2) vC = Math.min(vC, 0.2);
+      HUM.steerWhy = out.why;
     }
   } else if (m.mode === 'face' && m.face) { const fa = Math.atan2(m.face.x - HUM.pos.x, m.face.z - HUM.pos.z), e = wrapA(fa - HUM.yaw); wC = Math.abs(e) > 0.1 ? clamp(e * 3, -2.2, 2.2) : 0; m.done = Math.abs(e) < 0.15; }
   if (HA.act && (HA.act.name === 'kneel' || HA.act.name === 'pickup' || HA.act.name === 'crouch') && !HA.act.done) { vC = 0; wC *= 0.2; }

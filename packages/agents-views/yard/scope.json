@@ -3,6 +3,7 @@
   "sim/organic.js",
   "sim/passing.js",
   "world/scene.js",
+  "sim/steering.js",
   "io/audio.js",
   "dog/setup.js",
   "dog/body.js",

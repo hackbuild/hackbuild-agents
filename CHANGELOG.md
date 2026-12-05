@@ -4,6 +4,25 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### mover 0.2.4, agents-views 0.3.7, 2026-12-04
+
+- mover: `Steerer.retarget(x, z)` moves the goal and keeps the stall
+  history and held sides, for a goal that creeps (a spot beside a
+  moving agent). `setGoal` each step would reset the stall clock and
+  never stall; a test says so. `waypointReach` sets how close a
+  waypoint counts as reached and the slow down toward it; without it a
+  waypoint is reached at `stopDist` + 0.1 as before, so a wide
+  `stopDist` dropped a stall's side waypoint at once (a test says so).
+- yard: the human's steering is the mover's Steerer: his heading, the
+  side he holds past the dog and the stall waypoint. The yard's own
+  stall waypoint and passing sides for him are gone; the dog keeps its
+  own until step 8b. The yard asks for `@hackbuild/mover` as an
+  optional peer. Judged on seeds 1 to 6 of the public set,
+  old and new: 156 runs each with no errors, five checks up by one seed
+  and five down by one; seeds 7 to 18 on stroll-squirrel, stroll-follow
+  and plume-search flip both ways (measured).
+  Step 8a of moving the yard onto the libraries.
+
 ### senses 0.1.11, agents-views 0.3.6, 2026-12-04
 
 - senses: PerceptMemory takes the bearing from JS (`atan2` of `sin`

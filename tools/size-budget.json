@@ -13,8 +13,8 @@
       "dist/drives.iife.js": 85725
     },
     "@hackbuild/mover": {
-      "main: dist/index.js bundled": 7317,
-      "dist/mover.iife.js": 7458
+      "main: dist/index.js bundled": 7466,
+      "dist/mover.iife.js": 7616
     },
     "@hackbuild/scenario": {
       "main: dist/index.js bundled": 8840

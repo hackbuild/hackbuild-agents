@@ -293,6 +293,47 @@ describe("footprints and stalls", () => {
     expect(a.steer.unreachable).toBe(false);
   });
 
+  it("a goal moved by retarget keeps the stall history; setGoal each step would never stall", () => {
+    const world = new World([wallBox(0, 0, 4, 0.2, 0, 2)]);
+    const go = (re: boolean) => {
+      const a = body("a", 0.3, -1, 0.3);
+      a.steer = new Steerer("a", { lookahead: 0.05, clearance: 0 });
+      a.steer.setGoal(0.3, 2);
+      const dt = 1 / 60;
+      for (let k = 0; k < 8 * 60; k++) {
+        const gx = 0.3 + 0.01 * Math.sin(k / 30);
+        if (re) a.steer.retarget(gx, 2);
+        else a.steer.setGoal(gx, 2);
+        const o = a.steer.update(k * dt, a, [a]);
+        a.vx = o.vx;
+        a.vz = o.vz;
+        const ac: Actor = { pos: { x: a.x, y: 0, z: a.z }, vel: { x: a.vx, y: 0, z: a.vz }, radius: a.radius, height: 1.7, grounded: true };
+        world.step(ac, dt);
+        a.x = ac.pos.x;
+        a.z = ac.pos.z;
+      }
+      return a.steer.stalls;
+    };
+    expect(go(true)).toBeGreaterThanOrEqual(1);
+    expect(go(false)).toBe(0);
+  });
+
+  it("waypointReach keeps a side waypoint that a wide stopDist would drop at once", () => {
+    const world = new World([wallBox(0, 0, 4, 0.2, 0, 2)]);
+    const go = (reach?: number) => {
+      const a = body("a", 0.3, -1, 0.3);
+      a.steer = new Steerer("a", { lookahead: 0.05, clearance: 0, stopDist: 1.5, ...(reach ? { waypointReach: reach } : {}) });
+      a.steer.setGoal(0.3, 2);
+      const r = run([a], 8, [], world);
+      return { stalls: a.steer.stalls, aside: r.tracks.get("a")?.some((s) => Math.abs(s.x - 0.3) > 0.6) };
+    };
+    // the side waypoint sits about 1.04 m away (computed), inside 1.5 + 0.1
+    const wide = go();
+    expect(wide.stalls).toBeGreaterThanOrEqual(1);
+    expect(wide.aside).toBe(false);
+    expect(go(0.3).aside).toBe(true);
+  });
+
   it("a stall against a wall inserts a side waypoint", () => {
     const world = new World([wallBox(0, 0, 4, 0.2, 0, 2)]);
     const a = body("a", 0.3, -1, 0.3);

@@ -8,9 +8,7 @@
 // - a task change releases a held kneel into its stand up (human.js startTask, lesson 4)
 // - the dog yields: standing in his path (within 0.6 m of his line, ahead of him, his goal away
 //   from the dog), it steps aside; the yield times out after 2.5 s and waits 3 s before another
-// - a stall detector inserts a side waypoint when he has a goal, is not turning, and moved under
-//   0.2 m in 2 s
-// - the dog is two circles along its body for him, not one at its centre
+// - his heading, held sides and stall waypoint are the mover's Steerer (sim/steering.js)
 
 /** held passing side per obstacle key: the sign the field would give, kept for at least 1 s */
 function passSide(map, key, sd, t) {
@@ -19,15 +17,7 @@ function passSide(map, key, sd, t) {
   map.set(key, { s: sd, t });
   return sd;
 }
-const PASS = { hum: new Map(), dog: new Map() };
-
-/** the dog as two circles along its body, 0.22 m ahead of and behind its centre */
-function dogCircles(out = []) {
-  const fx = Math.sin(dog.yaw) * 0.22, fz = Math.cos(dog.yaw) * 0.22;
-  out.length = 0;
-  out.push({ x: dog.pos.x + fx, z: dog.pos.z + fz, r: 0.3, kind: 'dog', key: 'dogF' }, { x: dog.pos.x - fx, z: dog.pos.z - fz, r: 0.3, kind: 'dog', key: 'dogB' });
-  return out;
-}
+const PASS = { dog: new Map() };
 
 /** dog side step: returns the point to step to while a yield runs, else null */
 const YIELD = { to: null, t0: 0, until: 0, next: 0 };
@@ -50,29 +40,4 @@ function dogYield(postureBusy) {
   const to = V3(dog.pos.x - uz * s * off + ux * 0.2, 0, dog.pos.z + ux * s * off + uz * 0.2); pushOut(to, 0.4);
   YIELD.to = to; YIELD.t0 = now; YIELD.until = now + 2.5;
   return to;
-}
-
-/** stall detector for the human: a side waypoint when he has a goal and has not moved */
-const HSTALL = { x: 0, z: 0, t: 0, wp: null, until: 0 };
-function humStallWaypoint(blocked) {
-  const m = HUM.motor;
-  if (HSTALL.wp) {
-    if (now > HSTALL.until || Math.hypot(HSTALL.wp.x - HUM.pos.x, HSTALL.wp.z - HUM.pos.z) < 0.3 || m.mode !== 'goto' || m.done) { HSTALL.wp = null; HSTALL.x = HUM.pos.x; HSTALL.z = HUM.pos.z; HSTALL.t = now; }
-    return HSTALL.wp;
-  }
-  // a turn in place is not a stall: the anchor follows him while he turns faster than 0.6 rad/s
-  if (m.mode !== 'goto' || m.done || blocked || Math.abs(HUM.w) > 0.6 || Math.hypot(HUM.pos.x - HSTALL.x, HUM.pos.z - HSTALL.z) > 0.2) { HSTALL.x = HUM.pos.x; HSTALL.z = HUM.pos.z; HSTALL.t = now; return null; }
-  if (now - HSTALL.t < 2) return null;
-  // the nearest obstacle ahead decides the side: pass it on the side he is already off its centre
-  const tx = m.target.x - HUM.pos.x, tz = m.target.z - HUM.pos.z, tl = Math.hypot(tx, tz) || 1, ux = tx / tl, uz = tz / tl;
-  let best = null, bd = 1e9;
-  for (const o of OBST.filter(o => o.kind !== 'you').concat(dogCircles())) {
-    const rx = o.x - HUM.pos.x, rz = o.z - HUM.pos.z, d = Math.hypot(rx, rz) - o.r;
-    if (rx * ux + rz * uz > -0.2 && d < bd) { bd = d; best = o; }
-  }
-  let s = 1;
-  if (best) { const rx = best.x - HUM.pos.x, rz = best.z - HUM.pos.z, lat = ux * rz - uz * rx; s = -(Math.sign(lat) || 1); }
-  const wp = V3(HUM.pos.x - uz * s * 1.1 + ux * 0.5, 0, HUM.pos.z + ux * s * 1.1 + uz * 0.5);
-  HSTALL.wp = wp; HSTALL.until = now + 3; HSTALL.n = (HSTALL.n || 0) + 1;
-  return wp;
 }
