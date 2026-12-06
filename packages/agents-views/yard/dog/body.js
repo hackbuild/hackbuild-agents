@@ -1,11 +1,8 @@
-// gait tables, order LF RF LH RH (Hildebrand style phase offsets). Pace pairs same side legs, canter is three beat.
-const GAITS = [
-  { name: 'walk', off: [0.25, 0.75, 0.0, 0.5], duty: 0.64, clr: 0.045 },
-  { name: 'pace', off: [0.0, 0.5, 0.0, 0.5], duty: 0.5, clr: 0.055 },
-  { name: 'trot', off: [0.0, 0.5, 0.5, 0.0], duty: 0.42, clr: 0.07 },
-  { name: 'canter', off: [0.3, 0.55, 0.0, 0.3], duty: 0.38, clr: 0.08 },
-  { name: 'gallop', off: [0.62, 0.5, 0.0, 0.12], duty: 0.32, clr: 0.09 }
-];
+// the gait: @hackbuild/gait's leg oscillator (roadmap step 9). Its footfall tables, order LF RF LH
+// RH (Hildebrand style phase offsets; pace pairs same side legs, canter is three beat), name the
+// gaits for the instruments and the network's gait ring
+HGAIT.loadSync(GAIT_WASM());
+const GAITS = HGAIT.quadrupedTables().map(t => ({ name: t.name, off: t.offsets, duty: t.duty }));
 const ikA = V3(), ikB = V3(), ikC = V3(), ikT = V3();
 function rotateBoneWorld(bone, qd) {
   bone.getWorldQuaternion(tmpQ[0]); tmpQ[0].premultiply(qd);
@@ -53,83 +50,31 @@ prints.count = 0; prints.renderOrder = 1; scene.add(prints); let printI = 0;
 function addPrint(p, yaw) { if (!$('prints').checked) return; const o = tmpObj; o.position.set(p.x, H(p.x, p.z) + 0.006, p.z); o.rotation.set(-Math.PI / 2, 0, -yaw); o.scale.set(1, 1.3, 1); o.updateMatrix(); prints.setMatrixAt(printI, o.matrix); printI = (printI + 1) % 240; prints.count = Math.min(prints.count + 1, 240); prints.instanceMatrix.needsUpdate = true; if (typeof trailDeposit === 'function') trailDeposit(p.x, p.z, 0.25, 'dog'); }
 const tmpObj = new THREE.Object3D();
 
-// gait mix from the Froude number Fr = v^2 / (g l): dogs walk below about 0.5 and trot up to about 3 (Andrada 2023).
-// A 10 percent dead band on Fr gives hysteresis, so the dog does not flicker between gaits near a threshold.
-function gaitWeights(v) {
-  if (!ON('L.organic')) { const wT = ss(0.9, 1.3, v) * (1 - ss(2.6, 3.2, v)), wG = ss(2.6, 3.2, v), wW = 1 - ss(0.9, 1.3, v); return [wW, 0, wT, 0, wG]; }
-  const fr = v * v / (9.81 * dog.legLen);
-  if (fr > dog.frEff * 1.1) dog.frEff = fr / 1.1; else if (fr < dog.frEff / 1.1) dog.frEff = fr * 1.1;
-  const F = dog.frEff, b = (x, t) => ss(t * 0.85, t * 1.15, x);
-  const fP = TV('B.frPace'), fT = TV('B.frTrot'), fC = TV('B.frCanter');
-  if (F > fP && !dog.inBand) { dog.inBand = true; dog.paceOn = RNG() < TV('B.paceBias'); } else if (F < fP * 0.7) dog.inBand = false;
-  const u1 = b(F, fP), u2 = b(F, fT), u3 = b(F, fC), u4 = b(F, fC * 2.6);
-  const mid = u1 * (1 - u3), pace = dog.paceOn ? mid * (1 - u2) : 0;
-  return [1 - u1, pace, mid - pace, u3 * (1 - u4), u3 * u4];
+// the yard's step tuning, written for its own legs (the library scales these by leg length)
+const GAIT_PARAMS = { relift: 0.55, stepTime: 0.26, stepThreshold: 0.06, clearanceScale: 1 };
+function gaitSetup() {
+  if (dog.gait) dog.gait.dispose();
+  dog.gait = new HGAIT.QuadrupedGait(dog.legs.map(l => ({ x: l.nom.x, z: l.nom.z, toe: l.toeH, front: l.front })), dog.legLen, { rng: RNG, ground: H, params: GAIT_PARAMS });
+  dog.gait.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
+  dog.gaitSmooth = null;
 }
+// with the organic layer off the mix follows speed alone: walk, trot, gallop
+function plainGaitWeights(v) { const wT = ss(0.9, 1.3, v) * (1 - ss(2.6, 3.2, v)), wG = ss(2.6, 3.2, v), wW = 1 - ss(0.9, 1.3, v); return [wW, 0, wT, 0, wG]; }
+// gait mix from the Froude number Fr = v^2 / (g l): dogs walk below about 0.5 and trot up to about
+// 3 (Andrada 2023), with a 10 percent dead band on Fr so the dog does not flicker between gaits
 function gaitUpdate(dt) {
-  const v = Math.abs(dog.v);
-  dog.gaitW = gaitWeights(v);
-  const [wW, wP, wT, wC, wG] = dog.gaitW;
-  const f = wW * (1.05 + 0.9 * Math.min(v, 1.2) + Math.abs(dog.w) * 0.25) + wP * (1.6 + 0.35 * v) + wT * (1.8 + 0.3 * v) + wC * (2.0 + 0.15 * v) + wG * (2.3 + 0.12 * v);
-  let duty = 0, clr = 0; GAITS.forEach((g, i) => { duty += dog.gaitW[i] * g.duty; clr += dog.gaitW[i] * g.clr; });
-  dog.freq = f; dog.duty = duty;
-  const activity = clamp((v + Math.abs(dog.w) * 0.25) / 0.06, 0, 1);
-  const posed = dog.posture.sit + dog.posture.down + dog.posture.bow + dog.posture.reach;
-  if (dog.standing && activity > 0.5 && posed < 0.2) {
-    dog.standing = false;
-    let worst = 0, wi = 0; dog.legs.forEach((l, i) => { const e = l.foot.distanceTo(nomWorld(l, dog.pos, dog.yaw, tmpV[1])); if (e > worst) { worst = e; wi = i; } });
-    const offs = blendOffsets(); dog.phase = frac(duty + 0.01 - offs[wi]);
-    dog.legs.forEach((l, i) => { l.ph = frac(dog.phase + offs[i]); l.stance = l.ph < duty; if (!l.stance) { l.lift.copy(l.foot); } l.step = null; });
-  } else if (!dog.standing && activity < 0.08) {
-    if (dog.legs.every(l => l.stance)) dog.standing = true;
-  }
-  const offs = blendOffsets();
-  if (!dog.standing) {
-    dog.phase = frac(dog.phase + f * dt);
-    const vw = V3(Math.sin(dog.yaw) * dog.v, 0, Math.cos(dog.yaw) * dog.v);
-    dog.legs.forEach((l, i) => {
-      const target = frac(dog.phase + offs[i]);
-      l.ph = frac(l.ph + f * dt + 4 * dt * wrapH(target - l.ph) / 1);
-      const inStance = l.ph < duty;
-      if (l.stance && !inStance) { l.stance = false; l.lift.copy(l.foot); }
-      if (!l.stance && inStance) { l.stance = true; l.foot.copy(l.land); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; addPrint(l.foot, dog.yaw); }
-      if (!l.stance) {
-        const s = clamp((l.ph - duty) / (1 - duty), 0, 1);
-        const tr = (1 - s) * (1 - duty) / Math.max(f, 0.5);
-        const P = tmpV[2].copy(dog.pos).addScaledVector(vw, tr);
-        const Y = dog.yaw + dog.w * tr;
-        nomWorld(l, P, Y, l.land); l.land.addScaledVector(vw, duty / Math.max(f, 0.5) * 0.5);
-        l.land.y = H(l.land.x, l.land.z) + l.toeH;
-        const e = ON('L.springs') ? ORG.mj(s) : s * s * (3 - 2 * s);
-        l.foot.x = lerp(l.lift.x, l.land.x, e); l.foot.z = lerp(l.lift.z, l.land.z, e);
-        l.foot.y = H(l.foot.x, l.foot.z) + l.toeH + clr * (l.front ? 1.15 : 1) * Math.sin(Math.PI * s) * (0.6 + 0.4 * clamp(v, 0, 1.5));
-        l.swingS = s;
-      }
-    });
-  } else {
-    const swinging = dog.legs.find(l => l.step);
-    dog.legs.forEach(l => {
-      const n = nomWorld(l, dog.pos, dog.yaw, tmpV[3]);
-      if (l.step) {
-        l.step.t += dt / 0.26; const s = clamp(l.step.t, 0, 1), e = ON('L.springs') ? ORG.mj(s) : s * s * (3 - 2 * s);
-        l.foot.x = lerp(l.step.a.x, n.x, e); l.foot.z = lerp(l.step.a.z, n.z, e); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH + 0.05 * Math.sin(Math.PI * s);
-        l.stance = false; if (s >= 1) { l.step = null; l.stance = true; addPrint(l.foot, dog.yaw); }
-      } else if (posed > 0.05) {
-        l.foot.lerp(n, 1 - Math.exp(-dt * 5)); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; l.stance = true;
-      } else if (!swinging && l.foot.distanceTo(n) > 0.06) {
-        l.step = { t: 0, a: l.foot.clone() };
-      } else { l.stance = true; l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; }
-    });
-  }
-  if (!dog.standing) for (const l of dog.legs) if (l.stance) { const n = nomWorld(l, dog.pos, dog.yaw, tmpV[4]); if (Math.hypot(n.x - l.foot.x, n.z - l.foot.z) > 0.55) { l.stance = false; l.ph = duty + 0.01; l.lift.copy(l.foot); } }
+  const G = dog.gait, P = dog.posture, smooth = !ON('L.springs');
+  if (smooth !== dog.gaitSmooth) { G.setParams({ smoothstep: smooth }); dog.gaitSmooth = smooth; }
+  G.setThresholds({ pace: TV('B.frPace'), trot: TV('B.frTrot'), canter: TV('B.frCanter') }); G.setPaceBias(TV('B.paceBias'));
+  G.setWeights(ON('L.organic') ? null : plainGaitWeights(Math.abs(dog.v)));
+  if (dog.postureOff) G.setOffsets(dog.legs.map(l => { const o = dog.postureOff[l.id]; return [o.x, o.z]; }));
+  const s = G.update(dt, { x: dog.pos.x, z: dog.pos.z, yaw: dog.yaw }, { speed: dog.v, turnRate: dog.w, posture: { sit: P.sit, down: P.down, bow: P.bow, reach: P.reach } });
+  dog.gaitState = s; dog.gaitW = GAITS.map(g => s.weights[g.name]); dog.freq = s.frequency; dog.duty = s.duty; dog.standing = s.standing; dog.phase = s.phase;
+  dog.legs.forEach((l, i) => { const f = s.feet[i]; l.foot.set(f.x, f.y, f.z); l.stance = f.stance; l.ph = s.legPhases[i]; l.swingS = f.swing; });
+  for (const i of s.touchdowns) addPrint(dog.legs[i].foot, dog.yaw);
   logFeet(dt);
 }
 function logFeet(dt) { footTimer += dt; if (footTimer > 1 / 30) { footTimer = 0; footLog.push(dog.legs.map(l => l.stance)); if (footLog.length > 120) footLog.shift(); } }
-function blendOffsets() {
-  const out = [0, 0, 0, 0];
-  for (let i = 0; i < 4; i++) { let cx = 0, sy = 0; GAITS.forEach((g, k) => { cx += dog.gaitW[k] * Math.cos(2 * Math.PI * g.off[i]); sy += dog.gaitW[k] * Math.sin(2 * Math.PI * g.off[i]); }); out[i] = frac(Math.atan2(sy, cx) / (2 * Math.PI)); }
-  return out;
-}
 // neural or procedural body this frame: the switch is inertialized, so neither side pops
 function nnWanted() { return ON('L.neural') && NG.ready && dog.ready && dog.org && now >= NG.holdUntil && !(dog.postureT.bow > 0.5 || dog.posture.bow > 0.15 || dog.pawLift > 0.02 || (brain && brain.cur === 'shake')); }
 function locomotion(dt) {
@@ -140,7 +85,7 @@ function locomotion(dt) {
     NG.enter(Math.max(dog.v, 0) / TV('B.nnSpeed'));
     NG.active = true; dog.org.inert.capture(); dog.org.src = 'nn'; nnSeedFeet();
   } else if (!want && NG.active) {
-    NG.active = false; dog.org.inert.capture(); dog.org.src = 'cpg'; dog.standing = true; dog.legs.forEach(l => { l.stance = true; l.step = null; });
+    NG.active = false; dog.org.inert.capture(); dog.org.src = 'cpg'; dog.standing = true; dog.legs.forEach(l => { l.stance = true; }); dog.gait.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
   }
   if (!NG.active) { integrate(dt); gaitUpdate(dt); return; }
   // the network takes the same motor's speed (in its own meters) and turn rate
@@ -157,12 +102,10 @@ function locomotion(dt) {
 // one motor state for both sources (@hackbuild/gait MotorState): the network's comes from the
 // host's phase estimator (touchdown to touchdown timing of a reference leg), the pattern
 // generator's from its own oscillator; diagnostics read this and show the source label
-const cpgMotor = { source: 'procedural', phase: 0, duty: 0, strideFrequency: 0, contacts: [true, true, true, true] };
+const STAND_MOTOR = { source: 'procedural', phase: 0, duty: 0, strideFrequency: 0, contacts: [true, true, true, true] };
 function motorState() {
   if (NG.active) return NG.gait.motorState();
-  cpgMotor.phase = dog.legs.length ? dog.legs[0].ph : 0; cpgMotor.duty = dog.duty; cpgMotor.strideFrequency = dog.standing ? 0 : dog.freq;
-  dog.legs.forEach((l, i) => { cpgMotor.contacts[i] = l.stance; });
-  return cpgMotor;
+  return dog.gaitState ? HGAIT.motorStateOf(dog.gaitState) : STAND_MOTOR;
 }
 // the gait ring while the network drives: each leg at the motor phase plus its table offset for
 // the guidance gait, measured from the reference leg
@@ -203,7 +146,8 @@ function orgSetup() {
     inert: new ORG.PoseInert(['hips', 'spine2', 'spine_03', 'chest', 'neck1', 'head', 'tail1', 'tail3', 'tail_03', 'clavicle.L', 'clavicle.R', 'ear.L_01', 'ear.R_01'].map(n => dog.bones[n]), dog.bones['root']),
     src: 'cpg'
   };
-  dog.frEff = 0; dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
+  dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
+  gaitSetup();
 }
 function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * pw(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
 function poseDog(dt, t) {

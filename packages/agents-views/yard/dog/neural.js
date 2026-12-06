@@ -94,7 +94,7 @@ function nnApply(dt) {
     else l.foot.set(wx, wy, wz);
     const st = g.paws[i].stance;
     if (st && !NR.wasStance[i]) addPrint(l.foot, dog.yaw);
-    NR.wasStance[i] = st; l.stance = st; l.step = null;
+    NR.wasStance[i] = st; l.stance = st;
   });
 }
 // paw tilt about the paw's side axis: the network's paw to site angle against its rest angle

@@ -82,7 +82,7 @@ function setupDog(gltf, label) {
     dog.legs.push(Object.assign({}, L, b, {
       l1: A.distanceTo(B), l2: B.distanceTo(C), pawL, pole,
       nom: V3(T.x, 0, T.z), toeH: Math.max(T.y, 0.005), hipL: A.clone(),
-      foot: V3(), lift: V3(), land: V3(), stance: true, swingS: 0, ph: 0, step: null, trail: []
+      foot: V3(), stance: true, swingS: 0, ph: 0, trail: []
     }));
   }
   dog.frontZ = (dog.legs[0].nom.z + dog.legs[1].nom.z) / 2; dog.rearZ = (dog.legs[2].nom.z + dog.legs[3].nom.z) / 2;

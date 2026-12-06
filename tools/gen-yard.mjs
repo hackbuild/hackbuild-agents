@@ -72,6 +72,8 @@ export function yardSource() {
     "import { OrbitControls } from 'three/addons/controls/OrbitControls.js';",
     "import * as HMN from '@hackbuild/motion-net';",
     "import * as HGAIT from '@hackbuild/gait';",
+    // the gait wasm, inlined as the senses and drives ones are
+    "import { wasmBytes as GAIT_WASM } from '@hackbuild/gait/inline';",
     "import * as HORG from '@hackbuild/organic';",
     "import * as HTUNE from '@hackbuild/tunables';",
     "import * as HSENSE from '@hackbuild/senses';",
