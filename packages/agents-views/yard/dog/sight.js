@@ -5,8 +5,8 @@ const eyeRT = new THREE.RenderTarget(EW, EH);
 const eyeCtx = $('eye').getContext('2d', { willReadFrequently: true }), boxCtx = $('eyeBoxes').getContext('2d');
 const rawEye = document.createElement('canvas'); rawEye.width = EW; rawEye.height = EH; const rawCtx = rawEye.getContext('2d', { willReadFrequently: true });
 const small = document.createElement('canvas'); small.width = 96; small.height = 48; const smallCtx = small.getContext('2d');
-const srgbLUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const c = i / 255; srgbLUT[i] = Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055)); }
-const toLin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; toLin[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+const srgbLUT = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const c = i / 255; srgbLUT[i] = Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * pw(c, 1 / 2.4) - 0.055)); }
+const toLin = new Float32Array(256); for (let i = 0; i < 256; i++) { const c = i / 255; toLin[i] = c <= 0.04045 ? c / 12.92 : pw((c + 0.055) / 1.055, 2.4); }
 let eyeBusy = false, eyeTimer = 0;
 function updateEyeCam() {
   const e = headWorld(dog.eyeL, tmpV[0]);

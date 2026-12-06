@@ -33,7 +33,7 @@ function humSteer(dt) {
     if (Math.abs(wC) < 0.4) HUM.turnAt = 0;
     if (HUM.turnAt && now < HUM.turnAt) wC = 0;
     // walking slows in bends: V = K R^beta with beta about 0.2 for walking (Hicheur 2005), and when he is tired
-    if (Math.abs(wC) > 0.05 && vC > 0.2) vC *= Math.min(1, Math.pow(vC / Math.abs(wC) / 2, TV('Hu.beta')));
+    if (Math.abs(wC) > 0.05 && vC > 0.2) vC *= Math.min(1, pw(vC / Math.abs(wC) / 2, TV('Hu.beta')));
     vC *= 1 - 0.18 * HUM.mood.tired.x;
     // velocity springs: starts and stops ease in and out (Holden)
     HUM.vs.v = HUM.v; ORG.vspring(HUM.vs, vC, TV('Hu.rootHL'), dt); HUM.v = HUM.vs.v;

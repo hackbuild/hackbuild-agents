@@ -8,7 +8,7 @@ function humLater(d, fn) { HUM.later.push({ at: now + d, fn }); }
 const humLat = (mu = 0.45, sg = 0.09, tau = 0.08) => ON('L.hbody') ? ORG.exg(mu, sg, tau * (1 + 2 * HUM.mood.tired.x) + (HUM.task && HUM.task.name === 'phone' ? 0.6 : 0)) : 0.3;
 function routine(h) { // weight of each activity by hour of the day (estimates shaped by owner surveys)
   if (!ON('L.day')) return { stroll: 0.15, train: 0.2, phone: 0.2, sit: 0.1, errand: 0.03 };
-  const mor = Math.exp(-Math.pow((h - 8) / 1.2, 2)), eve = Math.exp(-Math.pow((h - 18.5) / 1.3, 2)), aft = Math.exp(-Math.pow((h - 15) / 1.5, 2)), night = h >= 20.5 || h < 6.5 ? 1 : 0;
+  const sq = x => x * x, mor = Math.exp(-sq((h - 8) / 1.2)), eve = Math.exp(-sq((h - 18.5) / 1.3)), aft = Math.exp(-sq((h - 15) / 1.5)), night = h >= 20.5 || h < 6.5 ? 1 : 0;
   return { stroll: 0.6 * (mor + eve), train: 0.3 * (1 - night) * (0.4 + aft), phone: 0.25 + 0.2 * night, sit: 0.1 + 0.9 * night + 0.3 * eve, errand: 0.35 * aft };
 }
 function humNeeds(dt) {
@@ -58,7 +58,7 @@ function humPlan() {
   };
   const U0 = Object.assign({}, U);
   // repetition penalty: the same thing three times running gets dull
-  for (const k in U) { const n = HUM.recent.filter(x => x === k).length; U[k] *= Math.pow(0.55, n); }
+  for (const k in U) { const n = HUM.recent.filter(x => x === k).length; let m = 1; for (let i = 0; i < n; i++) m *= 0.55; U[k] *= m; }
   // pick at random among the top three (The Sims), weighted
   const top = Object.entries(U).filter(x => x[1] > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 3); let tot = top.reduce((s, x) => s + x[1], 0), r = RNG() * tot, choice = top[0][0];
   for (const [k, w] of top) { if ((r -= w) <= 0) { choice = k; break; } }

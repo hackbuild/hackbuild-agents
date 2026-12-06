@@ -44,6 +44,10 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const frac = x => x - Math.floor(x);
+// x to the power y, x > 0, from Math.exp and Math.log. V8 hands Math.pow and ** to the system math library,
+// which differs between macOS arm64 and linux x64 in the last bit on some inputs; its exp and log agree across
+// both (measured, Chrome 150 and 158, 2026-12-06). Squares and small whole powers are written as products
+const pw = (x, y) => Math.exp(y * Math.log(x));
 const wrapH = d => { d = ((d + 0.5) % 1 + 1) % 1; return d - 0.5; };
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 const rnd = (a, b) => a + RNG() * (b - a);

@@ -120,7 +120,7 @@ function plumeTick(dt) {
   // squirrel and human feet lay ground trails; trails fade with a game time halflife
   if (sq.visible && RNG() < dt * 6) trailDeposit(sq.position.x, sq.position.z, 0.6, 'squirrel');
   if (HUM.ready && HUM.v > 0.3 && RNG() < dt * 2) trailDeposit(HUM.pos.x, HUM.pos.z, 0.25, 'you');
-  trailDecayT += dt; if (trailDecayT > 0.5) { ODOUR.scaleTrail(Math.pow(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail'))); trailDecayT = 0; }
+  trailDecayT += dt; if (trailDecayT > 0.5) { ODOUR.scaleTrail(pw(0.5, gameMin(trailDecayT) * +$('tempo').value / TV('Se.trail'))); trailDecayT = 0; }
 }
 // direction of travel along a trail: nearby cells weighted by how much fresher they are than average
 function trailDir(p, prev) {
@@ -226,7 +226,7 @@ function sniffRun(B, dt) {
 }
 // ---------- daylight ----------
 function lightTick() {
-  const L = CLOCK.light, h = CLOCK.h, warm = ON('L.day') ? Math.max(Math.exp(-Math.pow((h - 6.8) / 1.1, 2)), Math.exp(-Math.pow((h - 19.2) / 1.1, 2))) : 0;
+  const L = CLOCK.light, h = CLOCK.h, warm = ON('L.day') ? Math.max(Math.exp(-((h - 6.8) / 1.1) * ((h - 6.8) / 1.1)), Math.exp(-((h - 19.2) / 1.1) * ((h - 19.2) / 1.1))) : 0;
   hemi.intensity = 0.95 + 0.5 * L; sun.intensity = 0.7 + 1.6 * L; // night stays a light blue dusk, never dark
   hemi.color.setRGB(lerp(0.78, 1, L), lerp(0.84, 1, L), lerp(0.98, 1, L));
   sun.color.setRGB(lerp(0.8, 1, L), lerp(0.86, lerp(0.95, 0.72, warm), L), lerp(1, lerp(0.87, 0.5, warm), L));

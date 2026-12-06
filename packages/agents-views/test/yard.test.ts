@@ -54,6 +54,16 @@ describe("yard scope", () => {
     }
   });
 
+  // V8 hands Math.pow, ** and Math.tanh to the system math library, which differs between macOS
+  // arm64 and linux x64 in the last bit on some inputs (measured, Chrome 150 and 158, 2026-12-06),
+  // so a seeded run that reaches one parts across platforms; the yard uses pw from the prelude
+  it("calls none of Math.pow, ** or Math.tanh", () => {
+    for (const f of order) {
+      const code = read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      expect(code, f).not.toMatch(/Math\.(pow|tanh)\b|\*\*/);
+    }
+  });
+
   it("scopes every stylesheet selector to the yard", async () => {
     const { scopeCss } = (await import("../../../tools/gen-yard.mjs")) as { scopeCss: (s: string) => string };
     expect(scopeCss("a,b>c{x:1}@media (max-width:9px){ #d{y:2} }.hb-yard{z:3}")).toBe(

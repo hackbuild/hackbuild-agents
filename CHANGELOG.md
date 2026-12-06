@@ -4,6 +4,20 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### agents-views 0.3.9, 2026-12-06
+
+- yard: the same trace on macOS and linux. V8 hands Math.pow, ** and
+  Math.tanh to the system math library, which differs in the last bit
+  between macOS arm64 and linux x64 on some inputs (measured, Chrome 150
+  and 158); its exp and log agree. The yard's non integer powers now
+  come from exp and log (sim/prelude.js pw), squares and small whole
+  powers are products, and a test keeps Math.pow, ** and Math.tanh out
+  of the yard. Peer @hackbuild/organic 0.1.5, which does the same.
+  Judged on seeds 1 to 6 of the public set, old and new: 168 runs each
+  with no errors, 213 of 234 checks passed on both, no check moved
+  (measured). All 28 public goldens recorded on the Mac matched on
+  linux CI (measured).
+
 ### mover 0.2.5, agents-views 0.3.8, 2026-12-05
 
 - mover: a yield record left from steps the host skipped no longer

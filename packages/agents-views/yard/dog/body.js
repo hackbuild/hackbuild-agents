@@ -205,7 +205,7 @@ function orgSetup() {
   };
   dog.frEff = 0; dog.legLen = (dog.legs[2].hipL.y + dog.legs[0].hipL.y) / 2; NR.ok = false;
 }
-function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * Math.pow(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
+function startShake() { if (!dog.org || dog.org.shake) return; const hz = 4.5 * pw(TV('B.mass') / 30, -0.22); dog.org.shake = { t: 0, hz, dur: rnd(0.8, 1.3) }; }
 function poseDog(dt, t) {
   if (!dog.ready) return;
   const O = dog.org, org = ON('L.organic');
