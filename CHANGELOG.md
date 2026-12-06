@@ -4,6 +4,24 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### mover 0.2.5, agents-views 0.3.8, 2026-12-05
+
+- mover: a yield record left from steps the host skipped no longer
+  blocks the next yield to the same agent; once the last yield and its
+  cooldown are over, a new one starts (a test says so).
+- yard: the dog's heading and its yield to the human are the mover's
+  Steerer (yard/dog/steer.js, roadmap step 8b). A walking dog holds its
+  line; a standing dog in his path, after a greet too, steps aside, and
+  near the fence the side step slides along it. The fence push stays
+  the yard's own. sim/passing.js is gone. Judged on seeds 1 to 6 of the
+  public set, old and new: 144 runs each with no errors (measured), four
+  checks down by one seed and seven up. On seeds 7 to 18 of the four
+  that dropped (measured): ball back within 20 s 11 to 12, greets on
+  return 11 to 10, obeys each cue 11 to 10, memory 12 to 12. The new
+  greet misses greet him a step after he takes up his phone, outside
+  the errand the check reads. Owner only scenarios on seeds 1 to 6: nap
+  checks up by one seed, the rest equal (measured).
+
 ### mover 0.2.4, agents-views 0.3.7, 2026-12-04
 
 - mover: `Steerer.retarget(x, z)` moves the goal and keeps the stall

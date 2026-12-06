@@ -1,12 +1,12 @@
 [
   "sim/prelude.js",
   "sim/organic.js",
-  "sim/passing.js",
   "world/scene.js",
   "sim/steering.js",
   "io/audio.js",
   "dog/setup.js",
   "dog/body.js",
+  "dog/steer.js",
   "dog/neural.js",
   "dog/head.js",
   "dog/sight.js",

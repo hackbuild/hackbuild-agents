@@ -312,8 +312,10 @@ export class Steerer {
         const cz = a.z + a.vz * t - self.z;
         const miss = Math.hypot(cx, cz);
         if (miss < self.radius + a.radius + o.clearance + 0.35) {
+          // a new yield, or the same other once the last yield and its cooldown are over (a
+          // record left from steps the host skipped no longer blocks it)
           if (this.yieldFrom !== a.id || now > this.yieldUntil + o.yieldCooldown) {
-            if (this.yieldFrom !== a.id) this.yieldUntil = now + o.yieldTimeout;
+            this.yieldUntil = now + o.yieldTimeout;
             this.yieldFrom = a.id;
           }
           if (now < this.yieldUntil) {

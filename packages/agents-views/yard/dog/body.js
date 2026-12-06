@@ -37,61 +37,6 @@ function solveLeg(l, target, endTilt) {
 // ---------- locomotion ----------
 const motor = { mode: 'stop', target: V3(), speed: 0, stopDist: 0.3, face: null, turnRate: 0, done: false };
 const manualKeys = {};
-function steer(dt) {
-  let vCmd = 0, wCmd = 0, yTo = null;
-  // the network turns about 0.3 s behind its command, so its heading loops run at half gain
-  const kW = NG.active ? NG.TURN_GAIN : 1;
-  if ($('manual').checked) {
-    const k = manualKeys; const run = k.shift ? 4.8 : 1.6;
-    vCmd = (k.w || k.arrowup ? run : 0) - (k.s || k.arrowdown ? 0.6 : 0);
-    wCmd = ((k.a || k.arrowleft ? 1 : 0) - (k.d || k.arrowright ? 1 : 0)) * (vCmd > 2.5 ? 1.6 : 2.6);
-    motor.done = false;
-  } else if ((yTo = dogYield(dog.posture.sit + dog.posture.down + dog.posture.bow > 0.35))) {
-    // side step out of his path; the brain keeps its goal and takes over when the yield ends
-    const err = wrapA(Math.atan2(yTo.x - dog.pos.x, yTo.z - dog.pos.z) - dog.yaw);
-    wCmd = clamp(err * 3.2, -3.2, 3.2); vCmd = Math.abs(err) > 1.4 ? 0.3 : 1.1 * clamp(Math.cos(err) * 1.2, 0, 1);
-  } else if (motor.mode === 'goto') {
-    const to = tmpV[0].copy(motor.target).sub(dog.pos); to.y = 0;
-    const dist = to.length(), stopD = NG.active ? Math.max(motor.stopDist, NG.gait.capabilities.minStopDistance) : motor.stopDist; // the network cannot stop on a coin
-    if (dist < stopD) { motor.done = true; vCmd = 0; if (motor.face) { const fa = Math.atan2(motor.face.x - dog.pos.x, motor.face.z - dog.pos.z); wCmd = clamp(wrapA(fa - dog.yaw) * 4 * kW, -2.5, 2.5); if (Math.abs(wrapA(fa - dog.yaw)) < 0.12) wCmd = 0; } }
-    else {
-      motor.done = false;
-      const dir = to.divideScalar(dist);
-      const avoid = V3();
-      for (const o of OBST) {
-        if (motor.ignore && motor.ignore === o) continue;
-        const dx = dog.pos.x - o.x, dz = dog.pos.z - o.z, dd = Math.hypot(dx, dz) - o.r - 0.3;
-        if (dd < 1.6 && Math.hypot(motor.target.x - o.x, motor.target.z - o.z) > o.r + 0.35) {
-          const w = (1 / Math.max(dd, 0.05) - 1 / 1.6) * 0.35; avoid.x += dx / (dd + o.r + 0.3) * w; avoid.z += dz / (dd + o.r + 0.3) * w;
-          let side = Math.sign(dir.x * dz - dir.z * dx) || 1; if (o.kind === 'you') side = passSide(PASS.dog, o, side, now); avoid.x += -dir.z * side * w * 0.6; avoid.z += dir.x * side * w * 0.6;
-        }
-      }
-      const r = Math.hypot(dog.pos.x, dog.pos.z); if (r > FENCE_R - 1.6) { avoid.x -= dog.pos.x / r * (r - FENCE_R + 1.6) * 1.2; avoid.z -= dog.pos.z / r * (r - FENCE_R + 1.6) * 1.2; }
-      dir.add(avoid).normalize();
-      const want = Math.atan2(dir.x, dir.z), err = wrapA(want - dog.yaw);
-      const wMax = lerp(3.2, 1.6, ss(1.5, 4.5, dog.v));
-      wCmd = clamp(err * 3.2 * kW, -wMax, wMax);
-      vCmd = motor.speed * clamp(Math.cos(err) * 1.2, 0, 1) * clamp((dist - stopD) / 0.9 + 0.15, 0, 1);
-      // the network needs room to stop: its speed is held under a constant deceleration profile
-      if (NG.active) vCmd = Math.min(vCmd, Math.sqrt(2 * NG.DECEL * Math.max(dist - stopD, 0)));
-      if (Math.abs(err) > 1.4) vCmd = Math.min(vCmd, 0.35);
-      if (dist < 1.1 && Math.abs(err) > 0.5) vCmd = Math.min(vCmd, 0.12);
-    }
-  } else if (motor.mode === 'turn') { wCmd = motor.turnRate; vCmd = 0; }
-  else if (motor.mode === 'face' && motor.face) { const fa = Math.atan2(motor.face.x - dog.pos.x, motor.face.z - dog.pos.z); const e = wrapA(fa - dog.yaw); wCmd = Math.abs(e) > 0.15 ? clamp(e * 4 * kW, -2.4, 2.4) : 0; motor.done = Math.abs(e) < 0.15; }
-  const postureBusy = dog.posture.sit + dog.posture.down + dog.posture.bow > 0.35;
-  if (postureBusy) { vCmd = 0; wCmd *= 0.0; }
-  vCmd *= brain ? brain.speedMul() : 1;
-  if (ON('L.springs') && dog.org) {
-    // speed eases by a critically damped velocity spring, so starts and stops carry momentum
-    const s = dog.org.vs; s.v = dog.v; ORG.vspring(s, vCmd, vCmd > dog.v ? 0.32 : 0.22, dt); dog.v = s.v;
-    const w = dog.org.ws; w.v = dog.w; ORG.vspring(w, wCmd, 0.12, dt); dog.w = w.v;
-  } else {
-    const acc = vCmd > dog.v ? 5.5 : 7;
-    dog.v += clamp(vCmd - dog.v, -acc * dt, acc * dt);
-    dog.w += clamp(wCmd - dog.w, -9 * dt, 9 * dt);
-  }
-}
 function pushOut(p, r0) { // obstacles and fence
   for (const o of OBST) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r0; if (d < m) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; } }
   const r = Math.hypot(p.x, p.z); if (r > FENCE_R - 0.5) { p.x *= (FENCE_R - 0.5) / r; p.z *= (FENCE_R - 0.5) / r; }

@@ -118,6 +118,17 @@ describe("passing and yielding (two agents facing each other each turned away an
     expect(modes.slice(16, 30).every((m) => m !== "yield")).toBe(true);
   });
 
+  it("a yield record left while the host skipped updates does not block the next yield", () => {
+    // before: the record stayed on the other's id, the timer was not restarted, and the step
+    // that should yield set a cooldown instead
+    const s = new Steerer("dog", { yieldTimeout: 2.5, yieldCooldown: 3 });
+    const me = { id: "dog", x: 0, z: 0, vx: 0, vz: 0, radius: 0.3 };
+    const other = { id: "you", x: 0, z: -1.5, vx: 0, vz: 1, radius: 0.3, priority: 1 };
+    expect(s.update(0, me, [other]).mode).toBe("yield");
+    // the host stops stepping before the timer runs out, and comes back 20 s later
+    expect(s.update(20, me, [other]).mode).toBe("yield");
+  });
+
   it("a follow spot beside the leader is exempt from its push", () => {
     const s = new Steerer("dog", { follow: "human" });
     s.setGoal(0.9, 0.2);
