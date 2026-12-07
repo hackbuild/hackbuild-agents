@@ -70,6 +70,15 @@ function gaitUpdate(dt) {
   if (dog.postureOff) G.setOffsets(dog.legs.map(l => { const o = dog.postureOff[l.id]; return [o.x, o.z]; }));
   const s = G.update(dt, { x: dog.pos.x, z: dog.pos.z, yaw: dog.yaw }, { speed: dog.v, turnRate: dog.w, posture: { sit: P.sit, down: P.down, bow: P.bow, reach: P.reach } });
   dog.gaitState = s; dog.gaitW = GAITS.map(g => s.weights[g.name]); dog.freq = s.frequency; dog.duty = s.duty; dog.standing = s.standing; dog.phase = s.phase;
+  // standing in a pose, the planted feet slide to the posed spots (the library would step them, a
+  // print and a scent mark each): the yard eases them and plants the gait there
+  if (s.standing && P.sit + P.down + P.bow + P.reach > 0.05) {
+    const k = 1 - Math.exp(-dt * 5);
+    dog.legs.forEach(l => { const n = nomWorld(l, dog.pos, dog.yaw, tmpV[3]); l.foot.lerp(n, k); l.foot.y = H(l.foot.x, l.foot.z) + l.toeH; l.stance = true; l.swingS = 0; });
+    G.placeFeet(dog.legs.map(l => [l.foot.x, l.foot.z]));
+    dog.legs.forEach((l, i) => { l.ph = s.legPhases[i]; s.feet[i].stance = true; });
+    logFeet(dt); return;
+  }
   dog.legs.forEach((l, i) => { const f = s.feet[i]; l.foot.set(f.x, f.y, f.z); l.stance = f.stance; l.ph = s.legPhases[i]; l.swingS = f.swing; });
   for (const i of s.touchdowns) addPrint(dog.legs[i].foot, dog.yaw);
   logFeet(dt);
