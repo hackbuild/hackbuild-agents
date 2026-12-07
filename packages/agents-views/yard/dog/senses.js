@@ -201,7 +201,7 @@ function sniffRun(B, dt) {
     if (fresh) motor.done = false;
     S.wp = st.mode === 'decide' ? st.waypoint : null;
     motor.mode = 'goto'; motor.target.set(st.waypoint.x, 0, st.waypoint.z); motor.speed = st.speed; motor.stopDist = st.stopDist;
-    dog.head.tPitch = 1.0 - dog.bodyPitch + (NG.active ? 0.3 : 0); dog.head.tYaw = Math.sin(now * 3) * 0.35;
+    dog.head.tPitch = 1.0 - dog.bodyPitch + loco().pitch.sniff; dog.head.tYaw = Math.sin(now * 3) * 0.35;
     if (st.mode === 'trail') B.say(pick(['this way', 'fresh.', 'got the trail']), 1.6);
     return;
   }
@@ -209,7 +209,7 @@ function sniffRun(B, dt) {
     S.wp = st.waypoint ? V3(st.waypoint.x, 0, st.waypoint.z) : null;
     if (fresh) { pushOut(S.wp, 0.4); TRACK.setWaypoint(S.wp.x, S.wp.z); motor.done = false; }
     if (S.wp) { motor.mode = 'goto'; motor.target.copy(S.wp); motor.speed = st.speed; motor.stopDist = st.stopDist; }
-    dog.head.tPitch = 0.9 - dog.bodyPitch + (NG.active ? 0.25 : 0); dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
+    dog.head.tPitch = 0.9 - dog.bodyPitch + loco().pitch.track; dog.head.tYaw = Math.sin(now * 2.2) * 0.25;
     if (st.done) { B.done = true; B.sn = null; }
     return;
   }
@@ -219,7 +219,7 @@ function sniffRun(B, dt) {
   // nose down on a ground trail, up a little for air scent; small side to side sweeps while sniffing
   const low = gnd > 0.05 || sniff.c < 0.05;
   dog.head.tYaw = Math.sin(now * 2.6) * 0.3 + clamp(lr * 25, -0.3, 0.3); dog.head.tPitch = (low ? 0.95 : 0.35) - dog.bodyPitch; dog.head.tRoll = 0;
-  if (NG.active) dog.head.tPitch += low ? 0.25 : 0;
+  dog.head.tPitch += low ? loco().pitch.low : 0;
   if (RNG() < dt * 0.5) B.say(S.mode === 'surge' ? pick(['getting closer', 'this way', 'sniff sniff']) : pick(['lost it', 'where...', 'sniff sniff']), 1.5);
   if (st.done) { B.done = true; B.sn = null; }
   for (const s of scentSources()) if ((s.id === 'treat' || (s.id === 'bowl' && foodAmt > 0.05)) && Math.hypot(s.x - dog.pos.x, s.z - dog.pos.z) < 0.9) { B.done = true; B.sn = null; }

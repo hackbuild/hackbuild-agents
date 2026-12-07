@@ -27,14 +27,14 @@ Object.assign(brain, {
     else if (b === 'eat') {
       const bp = V3(BOWL.x, 0, BOWL.z);
       motor.mode = 'goto'; motor.target.copy(bp); motor.speed = 1.6; motor.stopDist = 0.52; motor.face = bp; motor.ignore = null;
-      if (motor.done && dist2(dog.pos, bp) < 0.6) { P.reach = 1; lookAt(V3(BOWL.x, H(BOWL.x, BOWL.z), BOWL.z)); dog.head.tPitch += Math.sin(now * 9) * 0.08 + (NG.active ? 0.4 : 0); if (foodAmt > 0) { foodAmt = Math.max(0, foodAmt - dt * 0.05); d.hunger = clamp(d.hunger - dt * 0.09, 0, 1); this.v = clamp(this.v + dt * 0.04, -1, 1); } else if (this.t > 4) this.done = true; }
+      if (motor.done && dist2(dog.pos, bp) < 0.6) { P.reach = 1; lookAt(V3(BOWL.x, H(BOWL.x, BOWL.z), BOWL.z)); dog.head.tPitch += Math.sin(now * 9) * 0.08 + loco().pitch.eat; if (foodAmt > 0) { foodAmt = Math.max(0, foodAmt - dt * 0.05); d.hunger = clamp(d.hunger - dt * 0.09, 0, 1); this.v = clamp(this.v + dt * 0.04, -1, 1); } else if (this.t > 4) this.done = true; }
       else lookAt(V3(BOWL.x, 0.1, BOWL.z));
     } else if (b === 'treat') {
       const k = Object.keys(percepts).find(k => k.startsWith('treat') && percepts[k].conf > 0.3); const p = k && percepts[k];
       if (!p || !p.obj || !treats.includes(p.obj)) { this.done = true; return; }
       const tp = bodyPos(p.obj);
       motor.mode = 'goto'; motor.target.copy(tp); motor.speed = 3; motor.stopDist = 0.42; lookAt(tp);
-      if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.2 || (motor.done && this.t > 1)) { P.reach = 1; if (NG.active) dog.head.tPitch += 0.4; if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.36 || (NG.active && dist2(dog.pos, tp) < 0.55)) { removeDyn(p.obj); d.hunger = clamp(d.hunger - 0.12, 0, 1); this.v = clamp(this.v + 0.2, -1, 1); this.say('crunch', 1.4); if (this.begStart && now - this.begStart < 12) { this.begRel.ok++; this.begStart = 0; } if (ON('L.learn')) this.reward(0.6, 'treat'); } }
+      if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.2 || (motor.done && this.t > 1)) { P.reach = 1; dog.head.tPitch += loco().pitch.take; if (dist2(headWorld(dog.mouthL, tmpV[1]), tp) < 0.36 || dist2(dog.pos, tp) < loco().reach.treat) { removeDyn(p.obj); d.hunger = clamp(d.hunger - 0.12, 0, 1); this.v = clamp(this.v + 0.2, -1, 1); this.say('crunch', 1.4); if (this.begStart && now - this.begStart < 12) { this.begRel.ok++; this.begStart = 0; } if (ON('L.learn')) this.reward(0.6, 'treat'); } }
     } else if (b === 'fetch') this.fetch(dt, youP, youHead);
     else if (b === 'chase') {
       const spp = sq.position.clone();
@@ -114,14 +114,14 @@ Object.assign(brain, {
   obey(dt, youP, youHead) {
     const c = this.cmd, P = dog.postureT; if (!c) { this.done = true; return; } c.t += dt;
     const finish = (hold = 6) => { if (this.trial && !this.trial.done) { this.trial.done = now; this.trialDone(c.action); this.say(pick(LINES.obey), 1.8); } if (c.t > hold) { this.cmd = null; this.done = true; } };
-    const sitDone = () => NG.active ? (NG.guidance === 'Sit' && this.t > 1.4) : dog.posture.sit > 0.85, downDone = () => NG.active ? (NG.guidance === 'Lie' && this.t > 1.8) : dog.posture.down > 0.85;
+    const sitDone = () => loco().settled('sit', this.t), downDone = () => loco().settled('down', this.t);
     switch (c.action) {
       case 'sit': motor.mode = 'stop'; P.sit = 1; lookAt(youHead); if (sitDone()) finish(7); break;
       case 'down': motor.mode = 'stop'; P.down = 1; lookAt(youHead); if (downDone()) finish(8); break;
       case 'paw': motor.mode = 'stop'; P.sit = 1; lookAt(youHead); if (dog.posture.sit > 0.8) { dog.pawLift = lerp(dog.pawLift, c.t < 4.5 ? 1 : 0, 1 - Math.exp(-dt * 6)); if (dog.pawLift > 0.8) finish(5); } break;
       case 'come': motor.mode = 'goto'; motor.target.copy(youP); motor.speed = 3.2; motor.stopDist = 0.95; motor.face = youP; lookAt(youHead); if (motor.done) { P.sit = 1; if (sitDone() || dog.posture.sit > 0.8) finish(5); } if (c.t > 14) { this.cmd = null; this.done = true; } break;
       case 'stay': motor.mode = 'stop'; P.sit = dog.posture.sit > 0.5 ? 1 : 0; lookAt(youHead); if (c.t > 1.5) finish(11); break;
-      case 'spin': if (!c.spun) { c.spun = 0; } motor.mode = 'turn'; motor.turnRate = 3.4; c.spun += Math.abs(dog.w) * dt * (NG.active ? 0.8 : 1); lookForward(0); if (c.spun > Math.PI * 2) { motor.mode = 'stop'; motor.turnRate = 0; finish(0.6); } if (c.t > 8) { this.cmd = null; this.done = true; } break;
+      case 'spin': if (!c.spun) { c.spun = 0; } motor.mode = 'turn'; motor.turnRate = 3.4; c.spun += Math.abs(dog.w) * dt * loco().turnShare; lookForward(0); if (c.spun > Math.PI * 2) { motor.mode = 'stop'; motor.turnRate = 0; finish(0.6); } if (c.t > 8) { this.cmd = null; this.done = true; } break;
       case 'speak': motor.mode = 'stop'; lookAt(youHead); if (!c.b) { c.b = 1; SIMQ.after(0.3, () => { bark(dog.root.position, 1, 2); dog.head.tPitch -= 0.3; }); } if (c.t > 1.2) finish(2); break;
       case 'fetch': if (ball && !ball.held) { this.cmd = null; this.trial.done = now; this.force('fetch', 3); } else this.cmd = null; this.done = true; break;
       case 'bed': { const bp = V3(BED.x, 0, BED.z); motor.mode = 'goto'; motor.target.copy(bp); motor.speed = 1.8; motor.stopDist = 0.2; if (motor.done) { P.down = 1; if (downDone()) finish(6); } if (c.t > 16) { this.cmd = null; this.done = true; } break; }
@@ -158,9 +158,9 @@ Object.assign(brain, {
     const dd = dist2(dog.pos, target);
     motor.mode = 'goto'; motor.target.copy(target); motor.speed = dd > 2.5 ? 4.6 : clamp(dd * 1.3, 0.6, 2.6); motor.stopDist = 0.4; motor.face = target; lookAt(pv && pv.vis ? pv.pos : target);
     const mouth = headWorld(dog.mouthL, tmpV[1]);
-    if (pv && pv.vis && dd < 0.9) { P.reach = 1; if (NG.active) dog.head.tPitch += 0.45; }
+    if (pv && pv.vis && dd < 0.9) { P.reach = 1; dog.head.tPitch += loco().pitch.grab; }
     const hd = Math.hypot(mouth.x - bp.x, mouth.z - bp.z);
-    if ((hd < 0.3 || (NG.active && dd < 0.5)) && bp.y < mouth.y + 0.1 && bodyVel(ball).length() < 2.2) { setHeld(ball, true); this.grabT = now; this.v = clamp(this.v + 0.2, -1, 1); this.a = clamp(this.a + 0.1, 0, 1); }
+    if ((hd < 0.3 || dd < loco().reach.ball) && bp.y < mouth.y + 0.1 && bodyVel(ball).length() < 2.2) { setHeld(ball, true); this.grabT = now; this.v = clamp(this.v + 0.2, -1, 1); this.a = clamp(this.a + 0.1, 0, 1); }
   }
 });
 // play bow: about 2.25 s, given when the partner is looking, after a lull, then a run away invitation (Byosiere, Espinosa and Smuts 2016)
@@ -196,7 +196,7 @@ function sleepRun(B, dt) {
     B.sub = 'goto'; B.stage = 'goto'; B.subT = 0;
   }
   if (B.sub === 'goto') { motor.mode = 'goto'; motor.target.copy(B.spot); motor.speed = 1.1; motor.stopDist = 0.25; lookForward(0.2); if (motor.done) { B.sub = 'circle'; B.subT = 0; B.turns = RNG() < 0.4 ? (RNG() < 0.19 ? 2 : 1) : 0; } return; }
-  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * (NG.active ? 1.4 : 1) + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
+  if (B.sub === 'circle') { motor.mode = B.turns ? 'turn' : 'stop'; motor.turnRate = 2.2; B.subT += dt; lookForward(0.3); if (B.subT > B.turns * 2.9 * loco().circleTime + 0.3) { if (ball && ball.held) setHeld(ball, false); B.sub = 'lie'; sleepShape(); SLEEP.lieDownWith(RNG, now - B.negT < 120); B.stage = SLEEP.stage; } return; }
   motor.mode = 'stop'; P.down = 1;
   const neg = now - B.negT < 180; // after a bad experience: faster onset, more REM (Kis 2017)
   // each stage poses the dog with the time it will have reached, then the library's machine steps

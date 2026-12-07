@@ -62,10 +62,10 @@ function dogSteerStep(postureBusy, stopD) {
 
 function steer(dt) {
   let vCmd = 0, wCmd = 0, out = null;
-  // the network turns about 0.3 s behind its command, so its heading loops run at half gain
-  const kW = NG.active ? NG.TURN_GAIN : 1;
+  // the locomotion source's heading gain, stop distance and deceleration cap (dog/loco.js)
+  const L = loco(), kW = L.turnGain;
   const postureBusy = dog.posture.sit + dog.posture.down + dog.posture.bow > 0.35;
-  const stopD = NG.active ? Math.max(motor.stopDist, NG.gait.capabilities.minStopDistance) : motor.stopDist; // the network cannot stop on a coin
+  const stopD = Math.max(motor.stopDist, L.minStop);
   if ($('manual').checked) {
     const k = manualKeys; const run = k.shift ? 4.8 : 1.6;
     vCmd = (k.w || k.arrowup ? run : 0) - (k.s || k.arrowdown ? 0.6 : 0);
@@ -89,8 +89,8 @@ function steer(dt) {
       const wMax = lerp(3.2, 1.6, ss(1.5, 4.5, dog.v));
       wCmd = clamp(err * 3.2 * kW, -wMax, wMax);
       vCmd = motor.speed * clamp(Math.cos(err) * 1.2, 0, 1) * clamp((dist - stopD) / 0.9 + 0.15, 0, 1);
-      // the network needs room to stop: its speed is held under a constant deceleration profile
-      if (NG.active) vCmd = Math.min(vCmd, Math.sqrt(2 * NG.DECEL * Math.max(dist - stopD, 0)));
+      // a source that needs room to stop holds its speed under a constant deceleration profile
+      if (L.decel) vCmd = Math.min(vCmd, Math.sqrt(2 * L.decel * Math.max(dist - stopD, 0)));
       if (Math.abs(err) > 1.4) vCmd = Math.min(vCmd, 0.35);
       if (dist < 1.1 && Math.abs(err) > 0.5) vCmd = Math.min(vCmd, 0.12);
     }

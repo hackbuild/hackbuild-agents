@@ -64,6 +64,17 @@ describe("yard scope", () => {
     }
   });
 
+  // roadmap step 9: the brain, the senses and steering ask the locomotion source what it can do
+  // (dog/loco.js), never which source it is
+  it("keeps the network's state out of the brain, the senses and steering", () => {
+    const mind = ["dog/brain.js", "dog/behave.js", "dog/choice.js", "dog/drives.js", "dog/learning.js", "dog/senses.js", "dog/sight.js", "dog/head.js", "dog/steer.js"];
+    for (const f of mind) {
+      expect(order, f).toContain(f);
+      const code = read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      expect(code, f).not.toMatch(/\bNG\.|\bNR\./);
+    }
+  });
+
   it("scopes every stylesheet selector to the yard", async () => {
     const { scopeCss } = (await import("../../../tools/gen-yard.mjs")) as { scopeCss: (s: string) => string };
     expect(scopeCss("a,b>c{x:1}@media (max-width:9px){ #d{y:2} }.hb-yard{z:3}")).toBe(

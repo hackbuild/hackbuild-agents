@@ -8,6 +8,7 @@
   "dog/body.js",
   "dog/steer.js",
   "dog/neural.js",
+  "dog/loco.js",
   "dog/head.js",
   "dog/sight.js",
   "dog/senses.js",
