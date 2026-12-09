@@ -4,6 +4,36 @@ Versions follow semver per package; each package is published to npm under @hack
 
 ## 0.1.0 (unreleased)
 
+### agents-views 0.3.10, 2026-12-08
+
+- yard: the dog walks on @hackbuild/gait 0.1.5 (peer). The yard's own
+  oscillator, gait weights and offset blend are gone; QuadrupedGait
+  takes the same tuning (relift 0.55, step 0.26 s, step threshold 0.06,
+  the Froude thresholds and pace bias from the tuning panel, smoothstep
+  unless the springs layer is on) and the yard copies feet, stance,
+  phases and touchdowns back onto its legs. With the organic layer off
+  the yard sets the plain walk, trot, gallop mix by speed. The pace or
+  trot draw now comes from the library's own stream, seeded once from
+  the yard's, so seeded runs repeat but differ from 0.3.9.
+- yard: a dog standing in a pose slides its planted feet to the posed
+  spots as before; the library would step them one by one, each step a
+  print and a scent mark. Found in review.
+- yard: the brain, senses and steering read the mover through one
+  descriptor (dog/loco.js: turn gain, stop distance, decel, reach and
+  head pitch per act, when a sit or down counts as settled) instead of
+  asking whether the network drives; a test keeps NG and NR out of
+  those files. Replayed on the build before it: 30 of 30 public runs
+  identical (measured).
+- Judged in dog-simulator against 0.3.9: seeds 1 to 6 of the public
+  set, 210 of 234 old checks passed against 213; seeds 7 to 18 of the
+  eight checks that moved, 105 of 132 against 102 (measured). The one
+  check still lower over 18 seeds is stroll-follow with the squirrel
+  held off, 13 of 18 against 16 of 18 (measured), watched. New
+  scenarios there: gait-footfalls (trot diagonals together on 94 to 99
+  percent of settled frames, walk feet down 0.63 to 0.66 of the time,
+  table 0.64) and pose-feet (all four feet planted while posed), both
+  measured on seeds 1 to 6.
+
 ### agents-views 0.3.9, 2026-12-06
 
 - yard: the same trace on macOS and linux. V8 hands Math.pow, ** and
